@@ -123,6 +123,33 @@ let ok = 0, mis = 0;
     await laad(p, csv([rij('20250110', 'Verzonnen Persoon', 'Bij', '500,00', { rek: REK2, tegen: REK }), rij('20250111', 'Verzinzaak', 'Af', '20,00', { rek: REK2, tegen: WINKEL })]), '2025-01-01', '2025-01-31');
     assert.strictEqual(await gem(p, '~eigen'), -50000); assert.deepStrictEqual(await p.evaluate(() => werkelijk().vol), ['2025-01']);
   });
+  // Drie verzonnen rekeningen op dezelfde naam, plus een spaarrekening bij een andere bank met en zonder het woord sparen.
+  const REK3 = 'NL00TEST0000000003', SPAAR = 'NL00TEST0000000088', IK = 'Verzonnen Persoon', o = (rek, tegen, med = '') => ({ rek, tegen, med });
+  const DRIE = [
+    [rij('20250105', IK, 'Af', '100,00', o(REK, REK2)), rij('20250106', IK, 'Af', '200,00', o(REK, REK3)), rij('20250107', 'Verzonnen Werkgever BV', 'Bij', '2.000,00', o(REK, 'NL00TEST0000000050')), rij('20250108', 'Oranje Spaarrekening', 'Af', '300,00', o(REK, '', 'Naar Oranje spaarrekening'))],
+    [rij('20250105', IK, 'Bij', '100,00', o(REK2, REK)), rij('20250109', IK, 'Bij', '50,00', o(REK2, REK3)), rij('20250110', 'Oranje Spaarrekening', 'Bij', '120,00', o(REK2, '', 'Van Oranje spaarrekening'))],
+    [rij('20250106', IK, 'Bij', '200,00', o(REK3, REK)), rij('20250109', IK, 'Af', '50,00', o(REK3, REK2)), rij('20250111', IK, 'Bij', '75,00', o(REK3, SPAAR)), rij('20250112', IK, 'Bij', '25,00', o(REK3, SPAAR, 'Van sparen'))]];
+  const stand = p => p.evaluate(() => { const w = werkelijk(), n = data.inkomen[0].posten[0].id; return { eigen: ing.tx.filter(x => w.doelVan(x) === EIGEN).length, saldo: w.maand(EIGEN, '2025-01') || 0, inkomen: w.maand(n, '2025-01'), sparen: spaarJaar(2025), open: w.indelen.map(i => i.c).sort(), vol: w.vol, n: ing.tx.length }; });
+  const GOED = { eigen: 6, saldo: 0, inkomen: 200000, sparen: { gespaard: 30000, opgenomen: 12000, netto: 18000 }, open: [2500, 7500], vol: ['2025-01'], n: 11 };
+  await test('drie eigen rekeningen in elke volgorde: onderling telt niet mee, spaargeld is nooit inkomen', async () => {
+    await Promise.all([[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map(async volgorde => {
+      const p = await pagina(); for (const i of volgorde) await laad(p, csv(DRIE[i]), '2025-01-01', '2025-01-31');
+      await koppel(p, 'Verzonnen Werkgever BV', 'Voorbeeldbaan'); assert.deepStrictEqual(await stand(p), GOED, volgorde.join());
+      await p.evaluate(() => { for (const q of ing.partijen.filter(q => q.sleutel.startsWith('twijfel|'))) koppel(q.id, SPAREN); });
+      const s = await stand(p); assert.strictEqual(s.sparen.opgenomen, 14500); assert.strictEqual(s.inkomen, 200000);
+      const b = await p.evaluate(() => naarJson(data, ing)); assert.ok(!/NL00TEST/.test(b)); const q = await pagina(); assert.strictEqual(await q.evaluate(j => { const d = controleer(j); return naarJson(d, controleerIng(JSON.parse(j), d)); }, b), b);
+    }));
+  });
+  await test('al gekoppeld aan een post: overboeking wordt alsnog eigen rekening, andere betalingen blijven', async () => {
+    const p = await pagina(); await laad(p, csv([...DRIE[0], rij('20250115', IK, 'Af', '10,00', o(REK, WINKEL))]), '2025-01-01', '2025-01-31'); await koppel(p, IK, 'Voorbeeldwinkel');
+    assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 31000); await laad(p, csv(DRIE[1]), '2025-01-01', '2025-01-31'); assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 21000 - 5000 /* van de derde rekening, nog onbekend */); assert.match(await p.textContent('body'), /1 eerdere overboeking telt nu als eigen rekening/);
+    await laad(p, csv(DRIE[2]), '2025-01-01', '2025-01-31'); assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 1000 - 7500);
+  });
+  await test('gegevens van voor 1.3: opnieuw importeren herkent eigen rekeningen zonder dubbele transacties', async () => {
+    const p = await pagina(); await laad(p, csv(DRIE[0]), '2025-01-01', '2025-01-31'); await p.evaluate(() => { const b = structuredClone(ing); for (const x of b.tx) delete x.t; bewaarIng(b); });
+    await laad(p, csv(DRIE[1]), '2025-01-01', '2025-01-31'); await laad(p, csv(DRIE[2]), '2025-01-01', '2025-01-31'); assert.strictEqual((await stand(p)).eigen, 4);
+    await laad(p, csv(DRIE[0]), '2025-01-01', '2025-01-31'); await koppel(p, 'Verzonnen Werkgever BV', 'Voorbeeldbaan'); assert.deepStrictEqual(await stand(p), GOED);
+  });
   await test('geen rekeningnummers of mededelingen in opslag, back-up of deeltekst', async () => {
     const p = await vol(); await laad(p, csv([rij('20250228', 'Persoon NL00 TEST 0000 0000 88', 'Af', '7,00', { tegen: 'NL00TEST0000000088', med: 'GEHEIMETEKST' })]));
     const alles = await p.evaluate(() => JSON.stringify({ ...localStorage }) + naarJson(data, ing) + deelTekst(data));
