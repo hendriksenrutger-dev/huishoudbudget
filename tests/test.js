@@ -33,11 +33,13 @@ let ok = 0, mis = 0;
   const pagina = async (o) => { const p = await (await ctx(o)).newPage(); await p.goto(URL_); return p; };
   const importeer = async (p, j) => {
     if (await p.locator('#startImport').isVisible()) await p.click('#startImport');
-    else { await p.click('#menu'); await p.click('dialog >> text=Gegevens importeren'); }
+    else { await p.click('#menu'); await p.click('dialog >> text=Back-up terugzetten'); }
     await p.fill('#json', typeof j === 'string' ? j : JSON.stringify(j)); await p.click('text=Controleren');
   };
   const vol = async (o) => { const p = await pagina(o); await importeer(p, VOORBEELD); await p.locator('dialog .hoofd').click(); return p; };
-  const over = async p => (await p.textContent('#over')).replace(/\u00a0/g, ' ');
+  // Controlegetal: wat er bewaard is. De bedragen uit een oude begroting staan niet op het scherm, maar mogen nooit kwijtraken.
+  const over = async p => (await p.evaluate(() => { const s = t => data[t].flatMap(g => g.posten).reduce((n, q) => n + q.centen, 0); return euro(s('inkomen') - s('vast') - s('flexibel')); })).replace(/\u00a0/g, ' ');
+  const beheer = async p => { await p.click('#menu'); await p.click('dialog >> text=Posten beheren'); };
   const swKlaar = p => p.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 20)); });
   const test = async (naam, f) => { try { await f(); ok++; console.log('goed  ' + naam); } catch (e) { mis++; console.log('FOUT  ' + naam + '\n      ' + e.message.split('\n').slice(0, 12).join('\n      ')); } };
 
@@ -49,44 +51,24 @@ let ok = 0, mis = 0;
     assert.strictEqual(await p.evaluate(() => euro(-123456789)), '-€\u00a01.234.567,89');
     assert.strictEqual(await p.evaluate(() => euro(5)), '€\u00a00,05');
   });
-  await test('procenten zijn samen altijd 100', async () => {
-    const p = await pagina();
-    const r = await p.evaluate(() => {
-      const slecht = [];
-      for (let i = 0; i < 20000; i++) {
-        const w = () => Math.floor(Math.random() * 10 ** (1 + Math.random() * 7)), t = { inkomen: w() + 1, vast: Math.random() < .1 ? 0 : w(), flexibel: Math.random() < .1 ? 0 : w() };
-        t.over = t.inkomen - t.vast - t.flexibel;
-        const q = procenten(t); if (q.some(x => x === '<1%')) continue;
-        const [a, b, c] = q.map(x => +x.replace(/[.%]/g, ''));
-        if (a + b + (t.over < 0 ? -c : c) !== 100 || (!t.vast && a) || (!t.flexibel && b)) slecht.push([t, q]);
-      }
-      return slecht.slice(0, 3);
-    });
-    assert.deepStrictEqual(r, []);
-    assert.strictEqual(await p.evaluate(() => procenten({ inkomen: 0, vast: 5, flexibel: 0, over: -5 })), null);
+  await test('zonder begroting beginnen: post en groep maken en bewaren na herladen', async () => {
+    const p = await pagina(); assert.ok(await p.isVisible('#start') && !await p.isVisible('#app'));
+    await p.click('#startIng'); await p.waitForSelector('dialog'); await p.click('dialog >> text=/^(Sluiten|Annuleren)$/'); assert.match(await p.textContent('#werkelijk'), /Zie waar je geld blijft/); assert.ok(!await p.isVisible('#delen')); assert.doesNotMatch(await p.textContent('#app'), /Begroting/);
+    await beheer(p); await p.click('[aria-label="Groep toevoegen aan Inkomen"]'); await p.fill('#naam', 'Testgroep'); await p.click('text=Bewaren');
+    await p.click('text=+ Post'); await p.fill('#naam', 'Testpost'); await p.keyboard.press('Enter'); await p.waitForSelector('[data-groep=Testgroep] >> text=Testpost');
+    await p.reload(); assert.deepStrictEqual(await p.evaluate(() => data.inkomen.map(g => [g.naam, g.posten.map(q => q.naam)])), [['Testgroep', ['Testpost']]]);
   });
-  await test('start leeg, zelf beginnen, toevoegen en bewaren na herladen', async () => {
-    const p = await pagina();
-    assert.ok(await p.isVisible('#start') && !await p.isVisible('#app'));
-    await p.click('#startLeeg'); assert.strictEqual(await over(p), '€ 0,00');
-    await p.click('[data-type=inkomen] >> text=+ Groep'); await p.fill('#naam', 'Testgroep'); await p.click('text=Bewaren');
-    await p.click('text=+ Post'); await p.fill('#naam', 'Testpost'); await p.fill('#bedrag', '1.234,56'); await p.keyboard.press('Enter');
-    assert.strictEqual(await over(p), '€ 1.234,56');
-    await p.reload(); assert.strictEqual(await over(p), '€ 1.234,56');
+  await test('lege naam staat bij het veld en wordt niet bewaard; naam wijzigen houdt het bedrag', async () => {
+    const p = await vol(); await beheer(p); await p.click('[data-groep=Wonen] summary'); await p.click('dialog >> text=Voorbeeldhuur');
+    await p.fill('#naam', '  '); await p.click('text=Bewaren'); assert.match(await p.textContent('#naamFout'), /naam/); assert.ok(await p.isVisible('#naam'));
+    await p.fill('#naam', 'Nieuwe naam'); await p.click('text=Bewaren'); await p.reload(); assert.strictEqual(await over(p), '€ 349,50'); assert.deepStrictEqual(await p.evaluate(() => data.vast[0].posten[0].naam), 'Nieuwe naam');
   });
-  await test('ongeldige invoer staat bij het veld en wordt niet bewaard', async () => {
-    const p = await vol(); await p.click('text=Wonen'); await p.click('.post >> text=Voorbeeldhuur');
-    await p.fill('#bedrag', '12,3,4'); await p.click('text=Bewaren');
-    assert.match(await p.textContent('#bedragFout'), /geen geldig bedrag/); assert.ok(await p.isVisible('dialog'));
-    await p.fill('#naam', '  '); await p.click('text=Bewaren'); assert.match(await p.textContent('#naamFout'), /naam/);
-    await p.reload(); assert.strictEqual(await over(p), '€ 349,50');
-  });
-  await test('import toont totalen, vraagt bevestiging en vervangt pas daarna', async () => {
+  await test('terugzetten vraagt bevestiging en vervangt pas daarna', async () => {
     const p = await vol(); assert.strictEqual(await over(p), '€ 349,50'); // 1000,10 - 450,30 - 200,30
     await importeer(p, { versie: 1, secties: [{ type: 'inkomen', groepen: [{ naam: 'Voorbeeld', posten: [{ naam: 'Voorbeeldpost', bedrag: 100.50 }] }] }] });
-    const t = await p.textContent('dialog'); assert.match(t, /100,50/); assert.match(t, /vervangt je hele begroting/);
+    const t = await p.textContent('dialog'); assert.match(t, /1 groep en 1 post/); assert.match(t, /vervangt alle posten/);
     await p.keyboard.press('Escape'); assert.strictEqual(await over(p), '€ 349,50');
-    await p.click('#menu'); await p.click('dialog >> text=Gegevens importeren');
+    await p.click('#menu'); await p.click('dialog >> text=Back-up terugzetten');
     await p.setInputFiles('#bestand', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('\ufeff{"versie":1,"secties":[{"type":"vast","groepen":[]}]}') });
     await p.click('dialog >> text=Vervangen'); assert.strictEqual(await over(p), '€ 0,00');
   });
@@ -113,38 +95,27 @@ let ok = 0, mis = 0;
   });
   await test('verwijderen en ongedaan maken, post en groep', async () => {
     const p = await vol(), staat = () => p.evaluate(() => naarJson(data)), voor = await staat();
-    await p.click('text=Wonen'); await p.click('.post >> text=Voorbeeldhuur'); await p.click('dialog >> text=Verwijderen');
+    await beheer(p); await p.click('[data-groep=Wonen] summary'); await p.click('dialog >> text=Voorbeeldhuur'); await p.click('dialog >> text=Verwijderen');
     assert.strictEqual(await over(p), '€ 749,70'); await p.click('text=Ongedaan maken'); assert.strictEqual(await staat(), voor);
-    await p.click('text=Groep wijzigen'); await p.click('dialog >> text=Verwijderen');
+    await beheer(p); await p.click('[aria-label="Groep Wonen wijzigen"]'); await p.click('dialog >> text=Verwijderen');
     assert.strictEqual(await over(p), '€ 749,80'); await p.click('text=Ongedaan maken'); assert.strictEqual(await staat(), voor);
     await p.reload(); assert.strictEqual(await staat(), voor);
   });
-  await test('verplaatsen van posten en groepen, en volgorde', async () => {
-    const p = await vol(); await p.click('text=Wonen'); await p.click('.post >> text=Voorbeeldhuur');
-    await p.click('text=Omlaag'); await p.click('text=Bewaren');
-    assert.deepStrictEqual(await p.evaluate(() => data.vast[0].posten.map(x => x.naam)), ['Voorbeeldstroom', 'Voorbeeldhuur']);
-    await p.click('.post >> text=Voorbeeldhuur'); await p.selectOption('#groep', { label: 'Flexibele lasten: Boodschappen' }); await p.click('text=Omhoog'); await p.click('text=Bewaren');
-    assert.deepStrictEqual(await p.evaluate(() => data.flexibel[0].posten.map(x => x.naam)), ['Voorbeeldhuur', 'Voorbeeldwinkel']);
-    await p.click('[data-type=vast] >> text=Groep wijzigen'); await p.fill('#naam', 'Hernoemd'); await p.selectOption('#kaart', 'flexibel'); await p.click('text=Bewaren');
-    assert.deepStrictEqual(await p.evaluate(() => [data.vast.map(g => g.naam), data.flexibel.map(g => g.naam)]), [['Polissen'], ['Boodschappen', 'Hernoemd']]);
-    assert.strictEqual(await over(p), '€ 349,50');
+  await test('verplaatsen van posten en groepen, en volgorde van groepen', async () => {
+    const p = await vol(); await beheer(p); await p.click('[data-groep=Wonen] summary'); await p.click('dialog >> text=Voorbeeldhuur');
+    await p.selectOption('#groep', { label: 'Flexibele lasten: Boodschappen' }); await p.click('text=Bewaren'); assert.deepStrictEqual(await p.evaluate(() => data.flexibel[0].posten.map(x => x.naam)), ['Voorbeeldwinkel', 'Voorbeeldhuur']);
+    await p.click('[aria-label="Groep Wonen wijzigen"]'); await p.fill('#naam', 'Hernoemd'); await p.selectOption('#kaart', 'flexibel'); await p.click('text=Omhoog'); await p.click('text=Bewaren');
+    assert.deepStrictEqual(await p.evaluate(() => [data.vast.map(g => g.naam), data.flexibel.map(g => g.naam)]), [['Polissen'], ['Hernoemd', 'Boodschappen']]); assert.strictEqual(await over(p), '€ 349,50');
   });
-  await test('tekort en inkomen 0', async () => {
-    const p = await vol(); await p.click('text=Loon'); await p.click('.post >> text=Voorbeeldbaan');
-    await p.fill('#bedrag', '500'); await p.click('text=Bewaren');
-    assert.strictEqual(await over(p), '-€ 150,60'); assert.match(await p.getAttribute('#over', 'class'), /rood/); assert.ok(await p.isVisible('#balk u'));
-    assert.match(await p.getAttribute('#balk', 'aria-label'), /vast 90%, flexibel 40%, tekort 30%/);
-    await p.click('.post >> text=Voorbeeldbaan'); await p.fill('#bedrag', '0'); await p.click('text=Bewaren');
-    assert.strictEqual(await over(p), '-€ 650,60'); assert.match(await p.textContent('#legenda'), /Nog geen inkomen/);
-    assert.doesNotMatch(await p.textContent('#app'), /NaN|Infinity/); assert.ok(!await p.isVisible('#balk u'));
-  });
+  // Verzonnen betalingen, rechtstreeks in de app gezet.
+  const metIng = p => p.evaluate(() => { const post = n => alleGroepen().flatMap(g => g.groep.posten).find(q => q.naam === n).id, b = leegIng(); [['Voorbeeldbaan', 100000], ['Voorbeeldhuur', -40000], ['Voorbeeldwinkel', -90000]].forEach(([n, c], i) => { b.partijen.push({ id: 'p' + i, naam: 'Verzonnen naam ' + i, sleutel: '|p' + i, doel: post(n), twijfel: false }); b.tx.push({ d: '2025-01-0' + (i + 1), c, p: 'p' + i, r: 'r', h: 'h' + i }); }); b.periodes = [['r', '2025-01-01', '2025-01-31']]; bewaarIng(b); });
   await test('delen via het deelmenu en kopiëren', async () => {
     const c = await ctx(); await c.addInitScript(() => { navigator.share = async x => { window.gedeeld = x.text; }; });
-    const p = await c.newPage(); await p.goto(URL_); await importeer(p, VOORBEELD); await p.locator('dialog .hoofd').click();
+    const p = await c.newPage(); await p.goto(URL_); await importeer(p, VOORBEELD); await p.locator('dialog .hoofd').click(); await metIng(p);
     await p.click('#delen'); await p.click('text=Kopiëren'); await p.waitForSelector('text=Gekopieerd');
     const k = await p.evaluate(() => navigator.clipboard.readText());
     await p.click('text=Delen via'); assert.strictEqual(await p.evaluate(() => window.gedeeld), k);
-    for (const r of ['*Nog niet bestemd: € 349,50* (35%)', '*Vaste lasten: € 450,30*', '_Wonen: € 400,30_', '• Voorbeeldhuur: € 400,20']) assert.ok(k.includes(r), r + '\n' + k);
+    for (const r of ['Inkomen: € 1.000,00', 'Uitgaven: € 1.300,00', '*Tekort: € 300,00*', '• Voorbeeldwinkel: € 900,00\n• Voorbeeldhuur: € 400,00']) assert.ok(k.includes(r), r + '\n' + k); assert.doesNotMatch(k, /Verzonnen naam/);
   });
   await test('wissen raakt alleen eigen opslag', async () => {
     const p = await vol(); await p.evaluate(() => localStorage.setItem('andere-app', 'blijft'));
@@ -153,19 +124,18 @@ let ok = 0, mis = 0;
   });
   await test('HTML in een naam blijft gewone tekst', async () => {
     const p = await pagina(), n = '<img src=x onerror=window.mis=1>';
-    await importeer(p, { versie: 1, secties: [{ type: 'vast', groepen: [{ naam: n, posten: [] }] }] }); await p.locator('dialog .hoofd').click();
-    assert.ok((await p.textContent('#kaarten')).includes(n)); assert.strictEqual(await p.evaluate(() => window.mis), undefined);
+    await importeer(p, { versie: 1, secties: [{ type: 'vast', groepen: [{ naam: n, posten: [{ naam: n, bedrag: 1 }] }] }] }); await p.locator('dialog .hoofd').click(); await beheer(p);
+    assert.ok((await p.textContent('dialog')).includes(n)); await p.evaluate(n => { sluit(); const b = leegIng(); b.partijen.push({ id: 'p', naam: n, sleutel: '|p', doel: data.vast[0].posten[0].id, twijfel: false }); b.tx.push({ d: '2025-01-01', c: -100, p: 'p', r: 'r', h: 'h' }); b.periodes = [['r', '2025-01-01', '2025-01-31']]; bewaarIng(b); }, n); assert.ok((await p.textContent('#werkelijk')).includes(n)); await p.click('[data-lijst=Uitgaven] .rij'); await p.click('.naamrij'); assert.ok((await p.textContent('[data-vraag]')).includes(n)); assert.strictEqual(await p.evaluate(() => window.mis), undefined);
   });
   await test('beschadigde of geweigerde opslag geeft een melding', async () => {
     const p = await pagina(); await p.evaluate(() => localStorage.setItem('huishoudbudget-gegevens', '{kapot')); await p.reload();
     assert.match(await p.textContent('#opslagfout'), /onleesbaar/); assert.strictEqual(await p.evaluate(() => localStorage.getItem('huishoudbudget-onleesbaar')), '{kapot');
-    await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('vol'); }; }); await p.click('#startLeeg');
+    await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('vol'); }; }); await p.click('#startIng');
     assert.match(await p.textContent('#opslagfout'), /niet gelukt/);
   });
   await test('twee tabbladen blijven gelijk', async () => {
     const p = await vol(), q = await p.context().newPage(); await q.goto(URL_);
-    await p.click('text=Loon'); await p.click('.post'); await p.fill('#bedrag', '2000'); await p.click('text=Bewaren');
-    await q.waitForFunction(() => document.querySelector('#over').textContent.includes('1.349,40'));
+    await metIng(p); await q.waitForFunction(() => document.querySelector('#werkelijk').textContent.includes('Voorbeeldwinkel'));
   });
   await test('offline openen, ook als het netwerk hangt', async () => {
     const p = await vol(); await swKlaar(p);
@@ -195,19 +165,15 @@ let ok = 0, mis = 0;
   await test('knoppen minstens 44 px en niets valt buiten beeld', async () => {
     for (const width of [320, 390, 768, 1180]) for (const colorScheme of ['light', 'dark']) {
       const p = await vol({ viewport: { width, height: 800 }, colorScheme });
-      await p.evaluate(() => { data.vast[0].posten[0].centen = 99999999999; data.vast[0].naam = 'Heellangenaamzonderspaties'.repeat(3); data.vast.forEach(g => open.add(g.id)); bewaar(); });
+      await p.evaluate(() => { data.vast[0].posten[0].naam = data.vast[0].naam = 'Heellangenaamzonderspaties'.repeat(3); bewaar(); const b = leegIng(); b.partijen.push({ id: 'p', naam: 'Heellangenaamzonderspaties'.repeat(3), sleutel: '|p', doel: data.vast[0].posten[0].id, twijfel: false }); b.tx.push({ d: '2025-01-01', c: -99999999999, p: 'p', r: 'r', h: 'h' }); b.periodes = [['r', '2025-01-01', '2025-01-31']]; bewaarIng(b); });
       const kijk = () => p.evaluate(() => ({ breed: document.documentElement.scrollWidth - innerWidth, uit: [...document.querySelectorAll('.bedrag')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth).length, klein: [...document.querySelectorAll('button,select,input')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 43.9).map(b => b.textContent) }));
       assert.deepStrictEqual(await kijk(), { breed: 0, uit: 0, klein: [] }, width);
-      await p.click('.post'); assert.deepStrictEqual((await kijk()).klein, []); await p.context().close();
+      for (const f of ['postenVenster()', 'postVenster(data.vast[0].id, data.vast[0].posten[0].id)', 'doelVenster(data.vast[0].posten[0].id)', "kiesNaam('p', sluit)"]) { await p.evaluate(f => { data.vast.forEach(g => open.add(g.id)); (0, eval)(f); }, f); assert.deepStrictEqual(await kijk(), { breed: 0, uit: 0, klein: [] }, f + width); assert.strictEqual(await p.evaluate(() => venster.scrollWidth - venster.clientWidth), 0, f + width); }
+      await p.context().close();
     }
   });
   await test('geen scriptfouten en geen extern verkeer', async () => assert.deepStrictEqual(fouten, []));
-  if (process.env.FOTO) for (const [n, w, h, c] of [['tel', 390, 1100, 'light'], ['tab', 1180, 800, 'dark']]) {
-    const p = await vol({ viewport: { width: w, height: h }, colorScheme: c }); await p.click('text=Wonen'); await p.screenshot({ path: `${process.env.FOTO}/${n}.png` });
-    await p.click('.post'); await p.screenshot({ path: `${process.env.FOTO}/${n}-post.png` });
-    await p.click('text=Verwijderen'); await p.screenshot({ path: `${process.env.FOTO}/${n}-weg.png` });
-    await importeer(p, VOORBEELD); await p.screenshot({ path: `${process.env.FOTO}/${n}-import.png` });
-  }
+  if (process.env.FOTO) { const p = await vol({ viewport: { width: 390, height: 900 } }); await beheer(p); await p.click('[data-groep=Wonen] summary'); await p.screenshot({ path: `${process.env.FOTO}/posten.png` }); }
   await browser.close(); server.closeAllConnections(); server.close();
   console.log(`\n${ok} goed, ${mis} fout`); process.exitCode = mis ? 1 : 0;
 })();

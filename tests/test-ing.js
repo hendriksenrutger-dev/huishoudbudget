@@ -38,7 +38,7 @@ let ok = 0, mis = 0;
     const p = await c.newPage(); await p.goto(basis + '/huishoudbudget/'); await json(p, JSON.stringify(BUDGET)); return p;
   };
   const json = async (p, t) => {
-    if (await p.locator('#startImport').isVisible()) await p.click('#startImport'); else { await p.click('#menu'); await p.click('dialog >> text=Gegevens importeren'); }
+    if (await p.locator('#startImport').isVisible()) await p.click('#startImport'); else { await p.click('#menu'); await p.click('dialog >> text=Back-up terugzetten'); }
     await p.setInputFiles('#bestand', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(t) }); await p.waitForSelector('text=Klopt dit?'); const s = await p.textContent('dialog'); await p.locator('dialog .hoofd').click(); return s;
   };
   const kies = async (p, inhoud, name = 'verzonnen.csv') => { await p.click('#menu'); await p.click('dialog >> text=ING-bestand importeren'); await p.setInputFiles('#csv', { name, mimeType: 'text/csv', buffer: Buffer.from(inhoud) }); };
@@ -65,7 +65,7 @@ let ok = 0, mis = 0;
   });
   await test('oude tekencodering (windows-1252) wordt goed gelezen', async () => {
     const p = await pagina(); await kies(p, Buffer.from(csv([rij('20250101', 'Verzincaf\u00e9', 'Af', '3,00')]), 'latin1')); await p.locator('dialog .rijknop .hoofd').click();
-    await p.waitForSelector('text=Nog indelen: 1'); assert.strictEqual(await p.evaluate(() => ing.partijen[0].naam), 'Verzincafé');
+    await p.waitForSelector('text=1 naam nakijken'); assert.strictEqual(await p.evaluate(() => ing.partijen[0].naam), 'Verzincafé');
   });
   await test('controlescherm toont aantal, periode en totalen; annuleren bewaart niets', async () => {
     const p = await pagina(); await kies(p, csv(Q1), 'verzonnen_01-01-2025_31-03-2025.csv'); await p.waitForSelector('text=ING-bestand controleren');
@@ -94,28 +94,27 @@ let ok = 0, mis = 0;
     await kies(p, csv(anders)); await p.waitForSelector('text=Niets nieuws');
   });
   await test('koppelen via het scherm, onthouden bij een volgende import, gemiddelde alleen over volledige maanden', async () => {
-    const p = await vol(); await p.click('text=Indelen >> nth=-1'); const kaart = p.locator('[data-partij="VERZINMARKT"]');
-    assert.match(await kaart.textContent(), /5 keer/); await kaart.locator('select').selectOption({ label: 'Eten: Voorbeeldwinkel' }); await kaart.locator('text=Koppelen').click();
-    await p.waitForSelector('[data-partij="VERZINMARKT"]', { state: 'detached' }); await p.click('dialog >> text=Sluiten');
+    const p = await vol(); await p.click('text=/^Nakijken$/'); assert.match(await p.textContent('[data-vraag]'), /Verzonnen Werkgever/); await p.click('[data-kies=Voorbeeldbaan]');
+    await p.waitForSelector('[data-vraag=VERZINMARKT]'); assert.match(await p.textContent('[data-vraag]'), /5 keer/); await p.click('[data-kies=Voorbeeldwinkel]'); await p.waitForSelector('[data-vraag=VERZINMARKT]', { state: 'detached' }); await p.click('dialog >> text=Sluiten');
     assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 10000); // jan 120, feb 90 - 10 retour; maart is niet volledig
     await p.reload(); await laad(p, csv([...Q1, rij('20250320', 'VERZINMARKT 9999 ERGENS NLD', 'Af', '1,00')]), '2025-01-01', '2025-03-31');
     assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 40000); // (120 + 80 + 1000) / 3
-    await p.click('#werkelijk >> text=Eten'); const t = (await p.textContent('.knoppost')).replace(/\u00a0/g, ' ');
+    const t = (await p.textContent('[data-lijst=Uitgaven] .rij')).replace(/\u00a0/g, ' ');
     assert.strictEqual(t, 'Voorbeeldwinkel€ 400,00');
-    await p.click('.knoppost'); assert.match((await p.textContent('table')).replace(/\u00a0/g, ' '), /maart 2025€ 1\.000,00/);
+    await p.click('[data-lijst=Uitgaven] .rij'); assert.match((await p.textContent('table')).replace(/\u00a0/g, ' '), /maart 2025€ 1\.000,00/);
   });
   await test('sparen telt apart, opname gaat eraf, twijfel vraagt de app', async () => {
     const p = await vol(); assert.strictEqual(await gem(p, '~sparen'), 3500); // (100 - 30) / 2
-    await p.click('text=Indelen >> nth=-1'); const k = p.locator('.blok:has-text("Is dit sparen?")'); assert.strictEqual(await k.count(), 1); assert.match(await k.textContent(), /Verzonnen Persoon: 1 keer/);
-    await k.locator('text=Ja, sparen').click(); await p.click('dialog >> text=Sluiten'); assert.strictEqual(await gem(p, '~sparen'), 4750);
+    await p.click('text=/^Nakijken$/'); while (!/verwijst naar sparen/.test(await p.textContent('[data-vraag]'))) await p.click('text=Overslaan'); assert.match(await p.textContent('[data-vraag]'), /Verzonnen Persoon.*in 1 keer/);
+    await p.click('[data-kies=Sparen].hoofd'); await p.click('dialog >> text=Sluiten'); assert.strictEqual(await gem(p, '~sparen'), 4750);
     assert.strictEqual(await p.evaluate(() => werkelijk().indelen.filter(i => i.partij.naam === 'Verzonnen Persoon').length), 1); // het etentje blijft een gewone betaling
   });
   await test('inkomen, uitzondering per transactie en verwijderde post', async () => {
     const p = await vol(); await koppel(p, 'Verzonnen Werkgever BV', 'Voorbeeldbaan'); assert.strictEqual(await gem(p, 'Voorbeeldbaan'), 100000);
-    await koppel(p, 'VERZINMARKT', 'Voorbeeldwinkel'); await p.click('#werkelijk >> text=Eten'); await p.click('.knoppost'); await p.click('dialog >> text=Wijzigen');
-    await p.locator('.vraag select').last().selectOption({ label: 'Wonen: Voorbeeldhuur' }); await p.click('dialog >> text=Terug'); await p.click('dialog >> text=Sluiten');
+    await koppel(p, 'VERZINMARKT', 'Voorbeeldwinkel'); await p.click('[data-lijst=Uitgaven] .rij'); await p.click('.naamrij'); await p.click('text=Bekijk betalingen');
+    await p.locator('.vraag select').last().selectOption({ label: 'Wonen: Voorbeeldhuur' }); await p.click('dialog >> text=/^Terug$/'); await p.click('dialog >> text=Sluiten');
     assert.deepStrictEqual([await gem(p, 'Voorbeeldhuur'), await gem(p, 'Voorbeeldwinkel')], [3005, 6995]);
-    await p.click('text=Begroting'); await p.click('text=Voorbeeldwinkel'); await p.click('dialog >> text=Verwijderen'); assert.ok(await p.evaluate(() => werkelijk().indelen.some(i => i.partij.naam === 'VERZINMARKT' && i.n === 4)));
+    await p.click('[data-lijst=Uitgaven] >> text=Voorbeeldwinkel'); await p.click('text=Post wijzigen'); await p.click('dialog >> text=Verwijderen'); assert.ok(await p.evaluate(() => werkelijk().indelen.some(i => i.partij.naam === 'VERZINMARKT' && i.n === 4)));
     await p.click('text=Ongedaan maken'); assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 6995);
   });
   await test('twee eigen rekeningen: onderling telt niet mee, maand pas volledig als beide er zijn', async () => {
@@ -152,8 +151,8 @@ let ok = 0, mis = 0;
   });
   await test('geen rekeningnummers of mededelingen in opslag, back-up of deeltekst', async () => {
     const p = await vol(); await laad(p, csv([rij('20250228', 'Persoon NL00 TEST 0000 0000 88', 'Af', '7,00', { tegen: 'NL00TEST0000000088', med: 'GEHEIMETEKST' })]));
-    const alles = await p.evaluate(() => JSON.stringify({ ...localStorage }) + naarJson(data, ing) + deelTekst(data));
-    for (const x of [/NL\d\d\s?TEST/, /V0000/, /GEHEIMETEKST/, /Pasvolgnr/, /\d{8,}(?=\D{0,3}(TEST|$))/]) assert.doesNotMatch(alles, x); assert.doesNotMatch(await p.evaluate(() => deelTekst(data)), /VERZIN/);
+    const alles = await p.evaluate(() => JSON.stringify({ ...localStorage }) + naarJson(data, ing) + deelTekst());
+    for (const x of [/NL\d\d\s?TEST/, /V0000/, /GEHEIMETEKST/, /Pasvolgnr/, /\d{8,}(?=\D{0,3}(TEST|$))/]) assert.doesNotMatch(alles, x); assert.doesNotMatch(await p.evaluate(() => deelTekst()), /VERZIN/);
   });
   await test('back-up met transacties terugzetten op een leeg toestel; oude back-up behoudt koppelingen', async () => {
     const p = await vol(); await koppel(p, 'VERZINMARKT', 'Voorbeeldwinkel'); const b = await p.evaluate(() => { ing.tx[0].o = data.vast[0].posten[0].id; bewaarIng(); return naarJson(data, ing); });
@@ -176,12 +175,12 @@ let ok = 0, mis = 0;
   });
   await test('scherm: knoppen 44 px en niets buiten beeld', async () => {
     await Promise.all([320, 390, 800, 1180].map(async (width, i) => {
-      const p = await vol({ viewport: { width, height: 900 }, colorScheme: i % 2 ? 'dark' : 'light' }); await koppel(p, 'VERZINMARKT', 'Voorbeeldwinkel'); await p.click('#werkelijk >> text=Eten');
+      const p = await vol({ viewport: { width, height: 900 }, colorScheme: i % 2 ? 'dark' : 'light' }); await koppel(p, 'VERZINMARKT', 'Voorbeeldwinkel');
       const kijk = async waar => assert.deepStrictEqual(await p.evaluate(() => { const d = document.querySelector('dialog'); return { breed: document.documentElement.scrollWidth - innerWidth, dialoog: d.open ? d.scrollWidth - d.clientWidth : 0, klein: [...document.querySelectorAll('button,select,input')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 43.9).map(b => b.textContent) }; }), { breed: 0, dialoog: 0, klein: [] }, waar + width);
       const foto = n => process.env.FOTO && width !== 320 && width !== 800 && p.screenshot({ path: `${process.env.FOTO}/ing-${width}-${n}.png` });
-      await kijk('werkelijk'); await foto('werkelijk'); await p.click('.knoppost'); await kijk('post'); await foto('post'); await p.click('dialog >> text=Wijzigen'); await kijk('partij'); await p.click('dialog >> text=Sluiten >> nth=0').catch(() => {});
+      await kijk('werkelijk'); await foto('werkelijk'); await p.click('[data-lijst=Uitgaven] .rij'); await kijk('post'); await foto('post'); await p.click('.naamrij'); await p.click('text=Bekijk betalingen'); await kijk('partij'); await p.click('dialog >> text=Sluiten >> nth=0').catch(() => {});
       if (await p.isVisible('dialog')) await p.keyboard.press('Escape');
-      await p.click('text=Indelen >> nth=-1'); await kijk('indelen'); await foto('indelen'); await p.click('dialog >> text=Sluiten'); await kies(p, csv([...Q1, Q1[6], rij('20250401', 'Verzinbakker', 'Af', '2,00')])); await p.waitForSelector('text=ING-bestand controleren'); await kijk('controle'); await foto('controle');
+      await p.click('text=/^Nakijken$/'); await kijk('indelen'); await foto('indelen'); await p.click('dialog >> text=Sluiten'); await kies(p, csv([...Q1, Q1[6], rij('20250401', 'Verzinbakker', 'Af', '2,00')])); await p.waitForSelector('text=ING-bestand controleren'); await kijk('controle'); await foto('controle');
     }));
   });
   await test('geen scriptfouten en geen extern verkeer', async () => assert.deepStrictEqual(fouten, []));

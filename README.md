@@ -1,6 +1,6 @@
 # Huishoudbudget
 
-App voor een maandbudget: wat komt er binnen, wat gaat er vast en flexibel uit en wat is nog niet bestemd.
+App die uit je ING-bestanden laat zien wat er per maand binnenkomt, waar het geld heen gaat en wat er overblijft.
 
 - Gegevens staan alleen op het toestel zelf. Er is geen server, login of analytics.
 - **Deze repo is openbaar.** Zet er nooit echte bedragen, namen, back-ups of CSV-bestanden in, ook niet in tests of schermafbeeldingen.
@@ -8,7 +8,7 @@ App voor een maandbudget: wat komt er binnen, wat gaat er vast en flexibel uit e
 
 ## Importformaat
 
-Bedragen in euro's, met een punt en hoogstens twee decimalen. Types: `inkomen`, `vast`, `flexibel`, elk hoogstens één keer. Een type dat ontbreekt, wordt een lege kaart.
+Bedragen in euro's, met een punt en hoogstens twee decimalen. Types: `inkomen`, `vast`, `flexibel`, elk hoogstens één keer. Een type dat ontbreekt, blijft leeg. De bedragen komen uit de vroegere begroting: ze staan niet meer op het scherm, maar blijven bewaard, gaan mee in de back-up en helpen bij het herkennen van namen.
 
 ```json
 {"versie":1,"secties":[{"type":"inkomen","groepen":[{"naam":"Voorbeeld","posten":[{"naam":"Voorbeeldpost","bedrag":100.50}]}]}]}
@@ -23,14 +23,15 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 - Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt.
 
 - Betalingen met huur of hypotheek in de omschrijving staan los van andere betalingen aan dezelfde naam. Omdat omschrijvingen niet worden bewaard, gebeurt dat bij oudere transacties pas als je hetzelfde bestand opnieuw importeert.
-- De app stelt bij onbekende namen een post voor, op basis van je postnamen, eerdere keuzes, een vaste lijst bekende bedrijven (`SOORTEN` in `index.html`) en bedragen die op je begroting lijken. Niets wordt gekoppeld zonder dat je het goedkeurt. Ontbreekt er een post voor een bekende soort, dan kan de app die maken.
+- Nakijken toont eerst alles wat de app herkent en stelt daarna één vraag per naam, grootste bedrag eerst. Elke stap is terug te draaien zolang het venster in gebruik is.
+- De app stelt bij onbekende namen een post voor, op basis van je postnamen, eerdere keuzes, een vaste lijst bekende bedrijven (`SOORTEN` in `index.html`) en bedragen die op het bedrag van een post lijken. Niets wordt gekoppeld zonder dat je het goedkeurt. Ontbreekt er een post voor een bekende soort, dan kan de app die maken.
 
 ## Creditcard en spaargeld
 
-- Het overzicht bij Werkelijk toont inkomen min uitgaven. Sparen is geen uitgave en staat apart.
-- Een post mag een `jaarbedrag` hebben; het bedrag per maand is dat gedeeld door twaalf. Spaardoelen staan in `"spaardoelen":[{"naam":"Voorbeeld","jaarbedrag":1200}]` en tellen niet mee in "Nog niet bestemd".
-- Een creditcardaflossing is een verrekening: je verdeelt hem óf je voert losse aankopen in, nooit allebei. Het onverdeelde deel telt mee bij Flexibele lasten.
-- Een opname van de spaarrekening is geen inkomen. Per spaardoel en jaar komt alleen het deel boven de gekoppelde opnames uit het maandbudget.
+- Het overzicht toont inkomen min uitgaven. Sparen is geen uitgave en staat apart.
+- Een post mag een `jaarbedrag` hebben; het bedrag per maand is dat gedeeld door twaalf. Spaardoelen staan in `"spaardoelen":[{"naam":"Voorbeeld","jaarbedrag":1200}]` en tellen niet mee bij de uitgaven.
+- Een creditcardaflossing is een verrekening: je verdeelt hem óf je voert losse aankopen in, nooit allebei. Het onverdeelde deel telt mee bij de uitgaven.
+- Een opname van de spaarrekening is geen inkomen. Per spaardoel en jaar komt alleen het deel boven de gekoppelde opnames bij de uitgaven terecht.
 
 ## Nieuwe versie
 
