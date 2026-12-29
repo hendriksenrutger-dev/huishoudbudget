@@ -101,8 +101,8 @@ let ok = 0, mis = 0;
     await p.reload(); await laad(p, csv([...Q1, rij('20250320', 'VERZINMARKT 9999 ERGENS NLD', 'Af', '1,00')]), '2025-01-01', '2025-03-31');
     assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 40000); // (120 + 80 + 1000) / 3
     await p.click('#werkelijk >> text=Eten'); const t = (await p.textContent('.knoppost')).replace(/\u00a0/g, ' ');
-    assert.ok(t.includes('Begroot€ 100,00') && t.includes('€ 400,00') && t.includes('€ 300,00 meer uitgegeven'), t);
-    await p.click('.knoppost'); assert.match((await p.textContent('table')).replace(/\u00a0/g, ' '), /maart 2025€ 1\.000,00€ 900,00 meer/);
+    assert.strictEqual(t, 'Voorbeeldwinkel€ 400,00');
+    await p.click('.knoppost'); assert.match((await p.textContent('table')).replace(/\u00a0/g, ' '), /maart 2025€ 1\.000,00/);
   });
   await test('sparen telt apart, opname gaat eraf, twijfel vraagt de app', async () => {
     const p = await vol(); assert.strictEqual(await gem(p, '~sparen'), 3500); // (100 - 30) / 2

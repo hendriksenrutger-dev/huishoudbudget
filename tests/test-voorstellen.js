@@ -1,0 +1,64 @@
+// Test de voorstellen bij het indelen. Alles is verzonnen en bestaat alleen in het geheugen: zet nooit een CSV in deze repo.
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), assert = require('assert');
+const MAP = path.join(__dirname, '..');
+const kop = ['Datum', 'Naam / Omschrijving', 'Rekening', 'Tegenrekening', 'Code', 'Af Bij', 'Bedrag (EUR)', 'Mutatiesoort', 'Mededelingen'];
+const rijen = []; const zet = (m, dag, naam, ab, bedrag, tegen = '') => rijen.push([`2025${String(m).padStart(2, '0')}${String(dag).padStart(2, '0')}`, naam, 'NL00TEST0000000001', tegen, 'XX', ab, bedrag, 'Verzonnen', '']);
+for (let m = 1; m <= 4; m++) {
+  zet(m, 1, 'Verzonnen Werkgever BV', 'Bij', m === 4 ? '3000,00' : '2050,00', 'NL00TEST0000000050'); zet(m, 2, 'Verzonnen Baas BV', 'Bij', '1480,00', 'NL00TEST0000000051');
+  zet(m, 3, 'Fantasielease Nergens BV', 'Af', '333,00', 'NL00TEST0000000052'); zet(m, 4, 'Verzin Energie NV', 'Af', '140,00', 'NL00TEST0000000053'); zet(m, 5, 'Verzonnen Verhuurder', 'Af', '901,00', 'NL00TEST0000000054');
+  zet(m, 6, 'Buurt Supermarkt', 'Af', '80,00'); zet(m, 7, 'Verzonnen Kennis', 'Af', '250,00', 'NL00TEST0000000055');
+}
+for (let i = 0; i < 40; i++) zet(1 + i % 4, 8 + i % 18, 'Winkeltje ' + String.fromCharCode(65 + i % 26) + (i > 25 ? 'x' : ''), 'Af', '7,50');
+zet(2, 9, 'Verzin Spaarpot', 'Bij', '100,00'); zet(3, 9, 'Dienst Toeslagen', 'Bij', '90,00');
+const csv = [kop, ...rijen].map(r => r.map(c => `"${c}"`).join(';')).join('\n'), post = (naam, bedrag) => ({ naam, bedrag });
+const BUDGET = { versie: 1, secties: [{ type: 'inkomen', groepen: [{ naam: 'Loon', posten: [post('Salaris 1', 2000), post('Salaris 2', 1500), post('Teruggaaf', 50)] }] },
+  { type: 'vast', groepen: [{ naam: 'Wonen', posten: [post('Woonkosten', 900), post('Energie', 150)] }, { naam: 'Vervoer', posten: [post('Fantasielease', 330)] }] }, { type: 'flexibel', groepen: [{ naam: 'Dagelijks', posten: [post('Boodschappen', 300), post('Overig', 100)] }] }] };
+let ok = 0, mis = 0;
+(async () => {
+  const browser = await chromium.launch(), fouten = [];
+  const vol = async (o = {}) => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'nl-NL', ...o }); c.setDefaultTimeout(5000); c.on('weberror', e => fouten.push(e.error().stack));
+    await c.route('**/*', r => { const f = new URL(r.request().url()).pathname.slice(1) || 'index.html'; fs.existsSync(path.join(MAP, f)) ? r.fulfill({ body: fs.readFileSync(path.join(MAP, f)), contentType: f.endsWith('html') ? 'text/html' : undefined }) : r.fulfill({ status: 404 }); });
+    const p = await c.newPage(); await p.goto('http://localhost/'); await p.evaluate(j => { data = controleer(j); bewaar(); teken(); }, JSON.stringify(BUDGET));
+    await p.click('#menu'); await p.click('dialog >> text=ING-bestand importeren'); await p.setInputFiles('#csv', { name: 'v.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }); await p.fill('#van', '2025-01-01'); await p.fill('#tot', '2025-04-30'); await p.locator('dialog .rijknop .hoofd').click(); await p.waitForSelector('dialog', { state: 'hidden' }); return p;
+  };
+  const kaart = async (p, sel) => (await p.textContent(sel)).replace(/\u00a0/g, ' ');
+  const raad = p => p.evaluate(() => Object.fromEntries([...voorstellen(werkelijk()).values()].map(v => [ing.partijen.find(q => q.id === v.id).naam, naamVan(v.post)])));
+  const test = async (naam, f) => { try { await f(); ok++; console.log('goed  ' + naam); } catch (e) { mis++; console.log('FOUT  ' + naam + '\n      ' + e.message.split('\n').slice(0, 14).join('\n      ')); } };
+
+  await test('direct na import: geen misleidende nullen, wel uitleg', async () => {
+    const p = await vol(), t = await kaart(p, '#werkelijk'); assert.match(t, /Nog indelen: 49 namen/); assert.match(t, /ingelezen: 70 transacties/); assert.match(t, /voorstel/); assert.match(t, /InkomenGemiddeld per maand–Loon–/); assert.doesNotMatch(t, /Begroot|Verschil/); assert.doesNotMatch(await p.evaluate(() => { const q = alleGroepen()[0].groep.posten[0]; doelVenster(q.id, q.naam); return venster.textContent; }), /Begroot|Verschil/);
+  });
+  await test('voorstellen op naam, bekende soort en bedrag; twijfel krijgt geen voorstel', async () => {
+    const p = await vol(); assert.deepStrictEqual(await raad(p), { 'Verzonnen Werkgever BV': 'Salaris 1', 'Verzonnen Baas BV': 'Salaris 2', 'Fantasielease Nergens BV': 'Fantasielease', 'Verzin Energie NV': 'Energie', 'Verzonnen Verhuurder': 'Woonkosten', 'Buurt Supermarkt': 'Boodschappen', 'Dienst Toeslagen': 'Teruggaaf' });
+  });
+  await test('uitvinken, alles overnemen, kleine uitgaven in één keer en ongedaan maken', async () => {
+    const p = await vol(); await p.click('#werkelijk >> text="Indelen"'); await p.click('[data-voorstel="Boodschappen"] summary'); await p.uncheck('[data-voorstel="Boodschappen"] input'); await p.click('text=Alles overnemen (6)');
+    assert.match(await kaart(p, 'dialog'), /6 namen zijn ingedeeld/); assert.strictEqual(await p.locator('[data-voorstel]').count(), 0); assert.ok(await p.locator('[data-partij="Buurt Supermarkt"]').count());
+    const k = p.locator('[data-klein]'); assert.ok(await k.locator('button').isDisabled()); await k.locator('select').nth(1).selectOption({ label: 'Dagelijks: Overig' }); assert.match(await k.textContent(), /Samen €\s75,00 per maand/); await k.locator('text=40 namen koppelen').click();
+    assert.deepStrictEqual(await p.evaluate(() => { const w = werkelijk(), g = n => w.gem(alleGroepen().flatMap(x => x.groep.posten).find(x => x.naam === n).id); return [w.indelen.map(i => i.partij.naam).sort(), g('Overig'), g('Salaris 2'), g('Woonkosten')]; }), [['Buurt Supermarkt', 'Verzin Spaarpot', 'Verzonnen Kennis'], 7500, 148000, 90100]);
+    await p.click('dialog >> text=Ongedaan maken'); assert.strictEqual(await p.evaluate(() => werkelijk().indelen.length), 43); await p.reload(); assert.strictEqual(await p.evaluate(() => werkelijk().indelen.length), 43);
+  });
+  await test('leert van je eigen keuze bij namen die hetzelfde beginnen', async () => {
+    const p = await vol(); const r = await p.evaluate(() => { const b = structuredClone(ing); b.partijen.push({ id: 'a1', naam: 'Verzin Bloemen Oost', sleutel: '|a1', doel: alleGroepen().flatMap(x => x.groep.posten).find(x => x.naam === 'Overig').id, twijfel: false }, { id: 'a2', naam: 'Verzin Bloemen West', sleutel: '|a2', doel: null, twijfel: false }); b.tx.push({ d: '2025-04-02', c: -1500, p: 'a2', r: b.tx[0].r, h: 'zz' }); bewaarIng(b); return naamVan(voorstellen(werkelijk()).get('a2').post); }); assert.strictEqual(r, 'Overig');
+  });
+  await test('lijst met bekende namen herkent winkels en geen gewone namen', async () => {
+    const p = await vol(), k = n => p.evaluate(n => SOORTEN.findIndex(([w]) => w.test(plat(n))), n);
+    assert.strictEqual(await k('JUMBO Nergenshuizen'), 0); const past = (n, post) => p.evaluate(([n, q]) => { const s = SOORTEN.find(([w]) => w.test(plat(n))); return !!s && s[1].test(q); }, [n, post]);
+    for (const [n, q] of [['Verzin Energie NV', 'energie'], ['Albert Heijn 1234', 'boodschappen'], ['CZ Groep Zorgverzekeraar', 'zorgverzekering'], ['Voogd en Voogd', 'autoverzekering'], ['Ayvens Nederland BV', 'leaseauto'], ['Leaseplan', 'auto'], ['Ziggo Services BV', 'internet'], ['Bol.com', 'winkels']]) assert.ok(await past(n, q), n); for (const n of ['Dirk Verzonnen', 'J. Bakkers', 'J. Bakker', 'M. de Voogd', 'Autorijschool Verzin', 'Plusminus', 'Verzonnen Shellfish', 'Essentie']) assert.strictEqual(await k(n), -1, n);
+  });
+  await test('korte postnaam en één flexibele post werken ook', async () => {
+    const p = await vol(); assert.deepStrictEqual(await p.evaluate(() => { data = controleer(JSON.stringify({ versie: 1, secties: [{ type: 'vast', groepen: [{ naam: 'Zorg', posten: [{ naam: 'QZ', bedrag: 1 }] }] }, { type: 'flexibel', groepen: [{ naam: 'Flexibel', posten: [{ naam: 'Alles', bedrag: 500 }] }] }] }));
+      const b = structuredClone(ing); b.partijen.push({ id: 'a1', naam: 'QZ Groep', sleutel: '|a1', doel: null, twijfel: false }); b.tx.push({ d: '2025-04-02', c: -1500, p: 'a1', r: b.tx[0].r, h: 'zz' }); ing = b;
+      const v = voorstellen(werkelijk()), n = x => naamVan(v.get(ing.partijen.find(q => q.naam === x).id)?.post); return [n('QZ Groep'), n('Buurt Supermarkt')]; }), ['QZ', 'Alles']);
+  });
+  await test('scherm: 44 px en niets buiten beeld', async () => {
+    await Promise.all([320, 390, 1180].map(async (width, n) => {
+      const p = await vol({ viewport: { width, height: 844 }, colorScheme: n % 2 ? 'light' : 'dark' }); const foto = f => process.env.FOTO && p.screenshot({ path: `${process.env.FOTO}/v-${width}-${f}.png` });
+      const kijk = async () => assert.deepStrictEqual(await p.evaluate(() => { const d = document.querySelector('dialog'); return [document.documentElement.scrollWidth - innerWidth, d.open ? d.scrollWidth - d.clientWidth : 0, [...document.querySelectorAll('button,select,summary,.vink')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 43.9).map(b => b.textContent)]; }), [0, 0, []]);
+      await kijk(); await foto('werkelijk'); await p.click('#werkelijk >> text="Indelen"'); await p.click('[data-voorstel="Boodschappen"] summary'); await kijk(); await foto('indelen'); await p.locator('[data-klein]').scrollIntoViewIfNeeded(); await foto('klein'); await p.click('text=Alles overnemen'); await p.evaluate(() => { sluit(); open.add(data.inkomen[0].id); open.add(data.vast[0].id); open.add(data.flexibel[0].id); teken(); }); await kijk(); await foto('na');
+    }));
+  });
+  await test('geen scriptfouten', async () => assert.deepStrictEqual(fouten, []));
+  await browser.close(); console.log(`\n${ok} goed, ${mis} fout`); process.exitCode = mis ? 1 : 0;
+})();

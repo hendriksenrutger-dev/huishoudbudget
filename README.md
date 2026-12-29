@@ -22,6 +22,8 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 - Een back-up met transacties heeft naast `secties` een onderdeel `ing`.
 - Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt.
 
+- De app stelt bij onbekende namen een post voor, op basis van je postnamen, eerdere keuzes, een vaste lijst bekende bedrijven (`SOORTEN` in `index.html`) en bedragen die op je begroting lijken. Niets wordt gekoppeld zonder dat je het goedkeurt.
+
 ## Creditcard en spaargeld
 
 - Een post mag een `jaarbedrag` hebben; het bedrag per maand is dat gedeeld door twaalf. Spaardoelen staan in `"spaardoelen":[{"naam":"Voorbeeld","jaarbedrag":1200}]` en tellen niet mee in "Nog niet bestemd".
@@ -36,4 +38,4 @@ De opslag en caches gebruiken de prefix `huishoudbudget-`. Verwijder nooit iets 
 
 ## Testen
 
-Met Node en Playwright: `node tests/test.js`, `node tests/test-ing.js` en `node tests/test-creditcard.js`. De CSV's in de test zijn verzonnen en bestaan alleen in het geheugen.
+Met Node en Playwright: `node tests/test.js`, `node tests/test-ing.js`, `node tests/test-creditcard.js` en `node tests/test-voorstellen.js`. De CSV's in de test zijn verzonnen en bestaan alleen in het geheugen.
