@@ -44,8 +44,8 @@ let ok = 0, mis = 0;
   });
   await test('lijst met bekende namen herkent winkels en geen gewone namen', async () => {
     const p = await vol(), k = n => p.evaluate(n => SOORTEN.findIndex(([w]) => w.test(plat(n))), n);
-    assert.strictEqual(await k('JUMBO Nergenshuizen'), 0); const past = (n, post) => p.evaluate(([n, q]) => { const s = SOORTEN.find(([w]) => w.test(plat(n))); return !!s && s[1].test(q); }, [n, post]);
-    for (const [n, q] of [['Verzin Energie NV', 'energie'], ['Albert Heijn 1234', 'boodschappen'], ['CZ Groep Zorgverzekeraar', 'zorgverzekering'], ['Voogd en Voogd', 'autoverzekering'], ['Ayvens Nederland BV', 'leaseauto'], ['Leaseplan', 'auto'], ['Ziggo Services BV', 'internet'], ['Bol.com', 'winkels']]) assert.ok(await past(n, q), n); for (const n of ['Dirk Verzonnen', 'J. Bakkers', 'J. Bakker', 'M. de Voogd', 'Autorijschool Verzin', 'Plusminus', 'Verzonnen Shellfish', 'Essentie']) assert.strictEqual(await k(n), -1, n);
+    const past = (n, post) => p.evaluate(([n, q]) => { const s = SOORTEN.find(([w]) => w.test(plat(n))); return !!s && s[1].test(q); }, [n, post]);
+    for (const [n, q] of [['JUMBO Nergenshuizen', 'boodschappen'], ['Verzin Energie NV', 'energie'], ['Albert Heijn 1234', 'boodschappen'], ['CZ Groep Zorgverzekeraar', 'zorgverzekering'], ['Voogd en Voogd', 'autoverzekering'], ['Ayvens Nederland BV', 'leaseauto'], ['Leaseplan', 'auto'], ['Ziggo Services BV', 'internet'], ['Bol.com', 'winkels']]) assert.ok(await past(n, q), n); for (const n of ['Dirk Verzonnen', 'J. Bakkers', 'J. Bakker', 'M. de Voogd', 'Autorijschool Verzin', 'Plusminus', 'Verzonnen Shellfish', 'Essentie']) assert.strictEqual(await k(n), -1, n);
   });
   await test('korte postnaam en één flexibele post werken ook', async () => {
     const p = await vol(); assert.deepStrictEqual(await p.evaluate(() => { data = controleer(JSON.stringify({ versie: 1, secties: [{ type: 'vast', groepen: [{ naam: 'Zorg', posten: [{ naam: 'QZ', bedrag: 1 }] }] }, { type: 'flexibel', groepen: [{ naam: 'Flexibel', posten: [{ naam: 'Alles', bedrag: 500 }] }] }] }));
@@ -71,6 +71,13 @@ let ok = 0, mis = 0;
     const stand = () => p.evaluate(() => { const w = werkelijk(), g = n => w.gem(alleGroepen().flatMap(x => x.groep.posten).find(x => x.naam === n).id); return [ing.tx.length, g('Fantasiebank'), g('Fien huur'), g('Huur'), w.indelen.map(i => i.partij.naam).join()]; });
     assert.deepStrictEqual(await stand(), [7, 90500, 22900, 5000, '']); await laad2(p); assert.match(await p.textContent('body'), /3 eerdere betalingen staan nu apart/);
     assert.deepStrictEqual(await stand(), [7, 500, 22900, 5000, 'Fantasiebank NV, hypotheek']); assert.deepStrictEqual(await raad(p), { 'Fantasiebank NV, hypotheek': 'Hypotheek' });
+  });
+  await test('hypotheken in de naam van de bank en een tankstation met energie in de naam', async () => {
+    const p = await nieuw2(), kies = (posten, namen) => p.evaluate(([j, namen]) => { data = controleer(j); const b = structuredClone(ing); b.partijen = namen.map((n, i) => ({ id: 'p' + i, naam: n, sleutel: '|' + plat(n), doel: null, twijfel: false })); b.tx = namen.map((n, i) => ({ d: '2025-01-05', c: -4000, p: 'p' + i, r: 'r', h: 'h' + i })); ing = b; const v = voorstellen(werkelijk()); return namen.map((n, i) => v.has('p' + i) ? naamVan(v.get('p' + i).post) : ''); }, [JSON.stringify({ versie: 1, secties: [{ type: 'vast', groepen: posten }] }), namen]);
+    const N = ['Fantasiebank N.V. hypotheken incasso', 'Fantasiebank N.V. hypothekenincasso', 'Kosten Fantasiebank', 'Tankstation Verzin Energie Serv', 'Verzin Energie B.V.'], g = (naam, ...n) => ({ naam, posten: n.map(x => post(x, 40)) });
+    assert.deepStrictEqual(await kies([g('Wonen', 'Hypotheek', 'Energie'), g('Overig', 'Fantasiebank'), g('Auto', 'Fantasielease', 'Tanken')], N), ['Hypotheek', 'Hypotheek', 'Fantasiebank', 'Tanken', 'Energie']);
+    // Zonder passende post liever geen voorstel dan een verkeerd voorstel.
+    assert.deepStrictEqual(await kies([g('Wonen', 'Energie'), g('Overig', 'Fantasiebank'), g('Auto', 'Fantasielease')], N), ['', '', 'Fantasiebank', '', 'Energie']);
   });
   await test('scherm: 44 px en niets buiten beeld', async () => {
     await Promise.all([320, 390, 1180].map(async (width, n) => {

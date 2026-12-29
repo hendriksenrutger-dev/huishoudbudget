@@ -135,7 +135,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.4.1'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.4.2'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -616,7 +616,7 @@ const KAART = /credit\s?card|international card services|\bICS\b/i, AFLOSSING = 
 const twijfelOver = p => p.twijfel === true ? 'sparen' : p.twijfel || (KAART.test(p.naam) ? 'creditcard' : false);
 // Huur en hypotheek staan los van andere betalingen aan dezelfde naam. Een tikkie blijft altijd een tikkie.
 // in: woord in de omschrijving of naam, post: hoe een passende post heet.
-const APART = { hypotheek: { in: /hypothe[ec]k|leningdeel|woninglening/i, post: /hypothe/ }, huur: { in: /\b(?:kamer|kale )?huur\b/i, post: /huur/ } };
+const APART = { hypotheek: { in: /hypothe|leningdeel|woninglening/i, post: /hypothe/ }, huur: { in: /\b(?:kamer|kale )?huur\b/i, post: /huur/ } };
 const TIKKIE = /\btikkie\b/i;
 const soortVan = p => APART[p.sleutel.split('|')[0]] ? p.sleutel.split('|')[0] : TIKKIE.test(p.naam) ? '' : Object.keys(APART).find(k => APART[k].in.test(p.naam)) || '';
 // Een post als "Huur Fien": zoekt bij het importeren of alle woorden van de postnaam in de naam of omschrijving staan. Alleen die postnaam wordt bewaard.
@@ -913,18 +913,20 @@ function kiesDoel(waarde, leegTekst, label) {
 }
 const koppel = (id, doel) => { const b = structuredClone(ing), p = b.partijen.find(x => x.id === id); if (p) { p.doel = doel || null; p.twijfel = 'nee'; } return bewaarIng(b); };
 /* Voorstellen: de app raadt een post, jij keurt het goed. Alles op het toestel, zonder internet. */
-// Per soort: waar de tegenpartij op lijkt, hoe een passende post of groep kan heten, en 1 als het zonder passende post een flexibele uitgave is.
+// Per soort: waar de tegenpartij op lijkt, hoe een passende post of groep kan heten, 1 als het zonder passende post een flexibele uitgave is,
+// en nog een 1 als alleen de naam van de post telt en niet die van de groep.
+const TANKEN = /\b(shell|esso|tinq|tango|total|totalenergies|texaco|tamoil|argos|avia|gulf|berkman|tanqyou|firezone|supertank|lukoil|tankstation|fastned|allego)\b|^bp\b/;
 const SOORTEN = [
+  [TANKEN, /benzine|brandstof|diesel|tanken|\bladen\b|^auto(?:kosten)?$/, 1, 1],
   [/\b(albert heijn|ah to go|jumbo|lidl|aldi|plus supermarkt|dirk vd broek|dirk van den broek|coop|ekoplaza|hoogvliet|vomar|dekamarkt|nettorama|jan linders|boni|poiesz|picnic|crisp|supermarkt|slagerij|bakkerij|bakker bart|ah \d+|gall & gall|marqt|spar (?:city|express)|kaashandel|groenteboer)\b/, /boodschap|supermarkt|levensmiddel/, 1],
   [/\b(ayvens|leaseplan|ald automotive|athlon|arval|alphabet|justlease|directlease|terberg leasing|\w*lease|leasing)\b/, /lease|\bauto\b/],
-  [/\b(anwb|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/],
+  [/\b(anwb|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/, 0, 1],
   [/\b(ziggo|kpn|odido|t-mobile|vodafone\w*|simyo|youfone|hollandsnieuwe|lebara|ben nederland|delta fiber|caiway|telecom)\b/, /internet|telefo|mobiel|\btv\b/],
   [/\b(vattenfall|eneco|essent|greenchoice|budget energie|energiedirect\w*|vandebron|oxxio|engie|energie\w*)\b/, /energie|\bgas\b|stroom|elektr/],
   [/\b(vitens|evides|waternet|brabant water|dunea|pwn|waterbedrijf|waterleiding\w*)\b/, /\bwater(?!schap)/],
   [/\b(waterschap|hoogheemraadschap|gemeente\w*|belastingsamenwerking|bsgr|gblt|cocensus)\b/, /gemeente|waterschap|heffing|\bozb\b/],
   [/\b(zilveren kruis|cz|cz groep|vgz|ohra zorg|just|anderzorg|onvz|a\.?s\.?r\.? zorg|menzis|zorg en zekerheid|dsw|ditzo|zorgverzeker\w*|fbto zorg)\b/, /zorg|\bziekte/],
   [/^voogd\b|\b(voogd (?:&|en|\+) voogd|\w*verzeker\w*|assurantie\w*|nationale-nederlanden|centraal beheer|interpolis|univé|unive|ohra|fbto|inshared|allianz|aegon|asr|nh1816)\b/, /verzeker/],
-  [/\b(shell|esso|tinq|tango|totalenergies|texaco|tamoil|argos|avia|tankstation|fastned|allego)\b|^bp\b/, /benzine|brandstof|diesel|tanken|\bladen\b/, 1],
   [/\b(q-park|parkmobile|easypark|yellowbrick|\w*parkeer\w*|parking)\b/, /parke/],
   [/\b(ns groep|ns reizigers|ns-\w+|ov-?chip\w*|ovpay|translink|arriva|qbuzz|connexxion|gvb|htm)\b/, /openbaar vervoer|\bov\b|trein/],
   [/\b(woningstichting|woningcorporatie|woonstichting)\b/, /\bhuur\b/], [/\bvve\b|vereniging van eigenaren/, /\bvve\b/],
@@ -964,11 +966,11 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
     const past = q => { const k = Object.keys(APART).find(k => APART[k].post.test(q.n)); return !k || (apart === k && (k === 'hypotheek' || woorden(q.n).every(s => APART[k].post.test(s) || GEWOON.has(s) || ws.has(s)))); };
     if (apart) { const q = ps.filter(q => APART[apart].post.test(q.n) && past(q)); if (q.length) { zet(dichtst(q, midden), apart); continue; } }
     const zelfde = !apart && !tikkie && geleerd.get(begin(p.naam)); if (zelfde && ps.some(q => q.id === zelfde)) { zet(zelfde, 'zoals een eerdere naam'); continue; }
-    const opNaam = apart ? [] : ps.filter(q => past(q) && ((q.n.length > 1 && !GEWOON.has(q.n) && (' ' + [...ws].join(' ') + ' ').includes(' ' + woorden(q.n).join(' ') + ' ')) || (!tikkie && woorden(q.n).some(s => s.length > 3 && !GEWOON.has(s) && ws.has(s)))));
+    const opNaam = apart ? [] : ps.filter(q => past(q) && !(/energie|stroom/.test(q.n) && TANKEN.test(naam)) && ((q.n.length > 1 && !GEWOON.has(q.n) && (' ' + [...ws].join(' ') + ' ').includes(' ' + woorden(q.n).join(' ') + ' ')) || (!tikkie && woorden(q.n).some(s => s.length > 3 && !GEWOON.has(s) && ws.has(s)))));
     if (opNaam.length) { zet(dichtst(opNaam, midden), 'zelfde naam als de post'); continue; }
     if (tikkie) continue;
     const soort = !apart && (c > 0 ? BIJ : SOORTEN).find(([wie]) => wie.test(naam));
-    if (soort) { let q = ps.filter(q => past(q) && soort[1].test(q.n)); if (!q.length) q = ps.filter(q => past(q) && soort[1].test(q.g) && (q.alleen || Math.abs(q.c - midden) <= q.c * .1)); if (!q.length && soort[2] && flex.length === 1) q = flex; if (q.length) { zet(dichtst(q, midden), 'bekende naam'); continue; } }
+    if (soort) { let q = ps.filter(q => past(q) && soort[1].test(q.n)); if (!q.length && !soort[3]) q = ps.filter(q => past(q) && soort[1].test(q.g) && (q.alleen || Math.abs(q.c - midden) <= q.c * .1)); if (!q.length && soort[2] && flex.length === 1) q = flex; if (q.length) { zet(dichtst(q, midden), 'bekende naam'); continue; } }
     // Komt bijna elke maand terug met ongeveer het begrote bedrag.
     if (m.length >= 3 && m.length >= alle * .6) for (const q of ps) if (q.c && (past(q) || !apart && !woorden(q.n).some(s => !GEWOON.has(s) && !APART.huur.post.test(s))) && (q.type === 'inkomen' || q.type === 'vast')) { const af = Math.abs(q.c - midden) / q.c; if (af <= (c > 0 ? .15 : .01)) paren.push([af, p.id, q.id]); }
   }
