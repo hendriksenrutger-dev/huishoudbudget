@@ -114,7 +114,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '2.1.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '2.1.1'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -631,14 +631,14 @@ function verwerk(v, b, van, tot) { // geeft een nieuwe versie van de ING-gegeven
   return u;
 }
 // Een maand is volledig als elke gebruikte rekening alle dagen van die maand dekt.
-function volleMaanden(periodes) {
-  const per = new Map();
-  for (const [r, van, tot] of periodes) {
-    if (!per.has(r)) per.set(r, new Set());
-    for (let m = van.slice(0, 7); m <= tot.slice(0, 7); m = maandErna(m)) if (van <= m + '-01' && tot >= maandEinde(m)) per.get(r).add(m);
-  }
-  const [eerste, ...rest] = per.values();
-  return eerste ? [...eerste].filter(m => rest.every(s => s.has(m))).sort() : [];
+// Maanden die meetellen in het gemiddelde: elke rekening dekt de hele maand. De nieuwste maand telt al mee als elke rekening
+// tot minstens de 20e loopt, of als je dat zelf koos (mee).
+const laatsteMaand = periodes => periodes.reduce((a, p) => p[2] > a ? p[2] : a, '').slice(0, 7);
+const maandVol = (periodes, m, eind = maandEinde(m)) => [...new Set(periodes.map(p => p[0]))].every(r => periodes.some(p => p[0] === r && p[1] <= m + '-01' && p[2] >= eind));
+function volleMaanden(periodes, mee) {
+  const nu = laatsteMaand(periodes), uit = new Set(); if (!nu) return [];
+  for (const [, van, tot] of periodes) for (let m = van.slice(0, 7); m <= tot.slice(0, 7); m = maandErna(m)) if (maandVol(periodes, m) || (m === nu && (mee === m || maandVol(periodes, m, m + '-20')))) uit.add(m);
+  return [...uit].sort();
 }
 // Rekent alles uit. Elke regel is een bedrag bij een doel: post, spaardoel, sparen, creditcard of nog niets.
 function werkelijk() {
@@ -649,7 +649,7 @@ function werkelijk() {
   // Een opname van de spaarrekening blijft een opname, ook als hij als uitzondering aan een spaardoel hangt.
   const isOpname = x => x.c > 0 && isDoel(x.o) && vanPartij(x) === SPAREN;
   const doelVan = x => isOpname(x) ? SPAREN : geldig(x.o) ? x.o : vanPartij(x);
-  const regels = [], opnames = [], kaart = [], indelen = new Map(), vol = volleMaanden(ing.periodes);
+  const regels = [], opnames = [], kaart = [], indelen = new Map(), vol = volleMaanden(ing.periodes, ing.mee);
   let vooruit = 0; // aankopen die al meetellen, maar pas met een latere aflossing worden betaald
   ing.tx.forEach((x, i) => {
     const doel = doelVan(x), naam = partij.get(x.p).naam;
@@ -715,6 +715,7 @@ function controleerIng(j, d) {
     return uit;
   });
   for (const p of x.periodes) { if (!Array.isArray(p) || !tekst(p[0]) || !dag(p[1]) || !dag(p[2]) || p[1] > p[2]) nee(); u.periodes = voegPeriode(u.periodes, p[0], p[1], p[2]); }
+  if (x.mee !== undefined) { if (!/^\d{4}-\d\d$/.test(x.mee)) nee(); u.mee = x.mee; }
   for (const k of x.keuzes) { if (!Array.isArray(k) || !/^[a-z0-9]{1,12}$/.test(k[0]) || !Number.isSafeInteger(k[1]) || !Number.isSafeInteger(k[2])) nee(); u.keuzes[k[0]] = [k[1], k[2]]; }
   return u;
 }
@@ -723,7 +724,7 @@ function ingNaarBackup(d, b) {
   const doel = x => SPECIAAL.has(x) ? x : plek.get(x) || null;
   const extra = x => { const e = {}; if (x.v) e.v = x.v.map(([p, c]) => [doel(p), c]); if (x.a) e.a = x.a.map(k => ({ ...k, p: doel(k.p) })); const s = x.s === GEEN ? GEEN : doel(x.s); if (s) e.s = s; if (x.j) e.j = x.j; if (x.t) e.t = x.t; return Object.keys(e).length ? e : null; };
   return { zout: b.zout, partijen: b.partijen.map(p => ({ naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel || false, ...(p.ok ? { ok: 1 } : {}), ...(p.tip ? { tip: p.tip } : {}) })),
-    transacties: b.tx.map(x => [x.d, x.c, nr.get(x.p), x.r, x.h, ...(extra(x) ? [doel(x.o), extra(x)] : doel(x.o) ? [doel(x.o)] : [])]), periodes: b.periodes, keuzes: Object.entries(b.keuzes).map(([h, k]) => [h, ...k]) };
+    transacties: b.tx.map(x => [x.d, x.c, nr.get(x.p), x.r, x.h, ...(extra(x) ? [doel(x.o), extra(x)] : doel(x.o) ? [doel(x.o)] : [])]), periodes: b.periodes, keuzes: Object.entries(b.keuzes).map(([h, k]) => [h, ...k]), ...(b.mee ? { mee: b.mee } : {}) };
 }
 // Bij een nieuwe begroting zonder ING-gegevens: koppelingen meenemen naar posten met dezelfde naam in dezelfde groep.
 function koppelOpNaam(oud, nieuw, b) {
@@ -1145,7 +1146,7 @@ const jaarVan = d => +d.slice(0, 4);
 const laatsteJaar = () => jaarVan(ing.periodes.reduce((a, p) => p[2] > a ? p[2] : a, ing.tx.at(-1)?.d || vandaag()));
 const jarenIn = w => [...new Set([laatsteJaar(), ...ing.tx.map(x => jaarVan(x.d)), ...[...w.jaren.values()].map(j => j.j)])].sort((a, b) => b - a);
 function dekking(j) { // welke dagen van dit jaar in de imports zitten
-  const v = volleMaanden(ing.periodes).filter(m => m.startsWith(j + '-')).length;
+  const v = volleMaanden(ing.periodes, ing.mee).filter(m => m.startsWith(j + '-')).length;
   if (v === 12) return '';
   const ps = ing.periodes.filter(p => jaarVan(p[1]) <= j && jaarVan(p[2]) >= j); if (!ps.length) return 'Van dit jaar zijn geen volledige gegevens.';
   const a = ps.reduce((s, p) => p[1] < s ? p[1] : s, '9'), b = ps.reduce((s, p) => p[2] > s ? p[2] : s, '');
@@ -1215,15 +1216,16 @@ function lijsten(w) {
   return { ink: klaar(van('inkomen')), uit: klaar([...van('vast', 'flexibel'), rij(RENTE, naamVan(RENTE)), ...data.doelen.posten.map(p => rij(TEKORT + p.id, `${p.naam}, niet uit spaargeld`)), rij(KAARTREST, 'Creditcard, nog verdelen')]) };
 }
 function periodeTekst(w) {
+  const nu = laatsteMaand(ing.periodes), half = w.vol.includes(nu) && !maandVol(ing.periodes, nu);
   if (!w.vol.length) return 'Er is nog geen volledige maand, dus nog geen gemiddelde. Importeer een bestand van de eerste tot en met de laatste dag van een maand.';
   const gaten = w.vol.some((m, i) => i && maandErna(w.vol[i - 1]) !== m);
-  return `Gemiddelde van ${keer(w.vol.length, 'volledige maand', 'volledige maanden')}: ${gaten ? w.vol.map(toonMaand).join(', ') : w.vol.length > 1 ? `${toonMaand(w.vol[0])} t/m ${toonMaand(w.vol.at(-1))}` : toonMaand(w.vol[0])}.`;
+  return `Gemiddelde van ${half ? keer(w.vol.length, 'maand', 'maanden') : keer(w.vol.length, 'volledige maand', 'volledige maanden')}: ${gaten ? w.vol.map(toonMaand).join(', ') : w.vol.length > 1 ? `${toonMaand(w.vol[0])} t/m ${toonMaand(w.vol.at(-1))}` : toonMaand(w.vol[0])}.${half ? ` ${toonMaand(nu).replace(/^./, c => c.toUpperCase())} is nog niet compleet, maar telt al mee.` : ''}`;
 }
 function tekenWerkelijk() {
   $('delen').hidden = true;
   if (!ing.periodes.length && !ing.tx.length) return $('werkelijk').replaceChildren(el('div', { className: 'blok' }, el('h3', {}, 'Zie waar je geld blijft'),
     el('p', { className: 'zacht' }, 'Importeer je af- en bijschrijvingen van Mijn ING. Alles blijft op dit toestel.'), el('div', { className: 'rijknop' }, knop('ING-bestand importeren', kiesIng, 'hoofd'))));
-  const w = werkelijk(), na = nakijkLijst(w), { uit, ink } = lijsten(w), kort = c => c === null ? '–' : euro(c); $('delen').hidden = !w.vol.length;
+  const w = werkelijk(), na = nakijkLijst(w), { uit, ink } = lijsten(w), kort = c => c === null ? '–' : euro(c); $('delen').hidden = !w.vol.length; const nieuwste = laatsteMaand(ing.periodes);
   const eind = ing.periodes.reduce((a, p) => p[2] > a ? p[2] : a, ''), dub = dubbeleAankopen(w).size, open_ = w.kaart.filter(k => k.open).length;
   const klik = id => id === KAARTREST ? creditcardVenster() : id.startsWith(TEKORT) ? spaardoelVenster(id.slice(TEKORT.length)) : doelVenster(id);
   const kaart = (titel, l) => el('section', { className: 'kaart', 'data-lijst': titel }, el('h2', {}, el('span', {}, titel, el('small', { className: 'zacht' }, 'Gemiddeld per maand'))),
@@ -1231,6 +1233,7 @@ function tekenWerkelijk() {
     l.length ? null : el('p', { className: 'leeg zacht' }, 'Nog niets ingedeeld.'));
   $('werkelijk').replaceChildren(
     el('p', { className: 'zacht uitlegw' }, periodeTekst(w), ...(eind ? [' Bijgewerkt t/m ', el('span', { className: 'bedrag' }, toonDatum(eind)), '.'] : [])),
+    w.vol.includes(nieuwste) ? '' : knop(`${toonMaand(nieuwste).replace(/^./, c => c.toUpperCase())} ook laten meetellen`, () => { const b = structuredClone(ing); b.mee = nieuwste; bewaarIng(b); }),
     ...(na.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `${keer(na.length, 'naam', 'namen')} nakijken`), el('p', { className: 'zacht' }, w.indelen.length ? `${open_nog(w)} telt nog niet mee.` : na.some(a => a.vreemd) ? 'Er staan namen bij Boodschappen die geen supermarkt lijken.' : 'Deze staan misschien bij de verkeerde post.')), knop('Nakijken', () => { overgeslagen.clear(); gedaan = []; eenVoorEen = losseBood = false; nakijkVenster(); }, 'hoofd'))] : []),
     ...(w.vol.length && uit.length + ink.length ? [el('section', { className: 'blok', 'data-overzicht': '' }, el('h2', {}, 'Overzicht'), el('p', { className: 'zacht' }, 'Gemiddeld per maand'), ...overzichtRegels(overzicht(w, w.gem)),
       w.indelen.length ? el('p', { className: 'zacht' }, `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`) : null, el('div', { className: 'duo' }, knop('Bekijk per maand', overzichtVenster)))] : []),

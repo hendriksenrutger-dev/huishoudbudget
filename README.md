@@ -20,7 +20,7 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 
 - Bewaard worden: datum, bedrag, naam van de tegenpartij, koppeling en controlecodes. Rekeningnummers en mededelingen worden niet bewaard. Van een tegenrekening blijft een korte code over, om overboekingen tussen eigen rekeningen te herkennen, in welke volgorde je ook importeert.
 - Een back-up met transacties heeft naast `secties` een onderdeel `ing`.
-- Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt.
+- Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt. De nieuwste maand telt al mee als elke rekening tot minstens de 20e loopt, of als je dat zelf kiest.
 
 - Betalingen met huur of hypotheek in de omschrijving staan los van andere betalingen aan dezelfde naam. Omdat omschrijvingen niet worden bewaard, gebeurt dat bij oudere transacties pas als je hetzelfde bestand opnieuw importeert.
 - Nakijken toont eerst alles wat de app herkent en stelt daarna één vraag per naam, grootste bedrag eerst. Elke stap is terug te draaien zolang het venster in gebruik is.
