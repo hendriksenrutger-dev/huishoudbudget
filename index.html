@@ -82,6 +82,7 @@ dialog p{margin-top:10px}
 summary{display:block;min-height:44px;cursor:pointer;padding-right:28px;position:relative;list-style:none}summary::-webkit-details-marker{display:none}summary span{display:block}.los{padding-top:11px}summary::after{content:'';position:absolute;right:6px;top:14px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{top:19px;transform:rotate(225deg)}
 .blok>h2{font-size:18px}.totaal{font-size:18px}
 .keuzes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:12px}.keuzes.kort{grid-template-columns:1fr 1fr}.keuzes .knop:not(.hoofd){background:var(--bg);border-color:var(--veld)}.keuzes .knop{min-height:56px;font-size:16px;overflow-wrap:anywhere}.keuzes small{display:block;font-weight:400}
+.keuzebalk{padding:0 16px 12px}.keuzebalk .totaal{border-top:0}
 .vraagkop h3{font-size:22px;overflow-wrap:anywhere}.vraagkop{margin-top:8px}.vraagkop p{margin-top:4px}.tussen{font-size:16px;margin-top:20px}.midden .knop{text-align:center}
 .naamrij{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0;border:0;border-top:1px solid var(--rand);background:none;text-align:left;font-size:15px}.naamrij>span,.naamrij>b{min-width:0;overflow-wrap:anywhere}.naamrij b{font-weight:600}.naamrij small,.rij small{display:block;font-weight:400}.naamrij svg{flex:none}
 .r2 .vink{flex:1;min-width:0}.vast{position:sticky;top:0;background:var(--kaart);padding-block:6px;z-index:1}
@@ -114,7 +115,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '2.1.1'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '2.2.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -401,9 +402,9 @@ function exporteer() {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 function deelTekst() {
-  const w = werkelijk(), o = overzicht(w, w.gem), { uit, ink } = lijsten(w), rijen = l => l.map(x => `• ${x.naam}: ${euro(x.c)}`);
-  return ['*Huishoudbudget, gemiddeld per maand*', periodeTekst(w), '', `Inkomen: ${euro(o.inkomen)}`, `Uitgaven: ${euro(o.uitgaven)}`, `*${o.over < 0 ? 'Tekort' : 'Over'}: ${euro(Math.abs(o.over))}*`,
-    o.gespaard < 0 ? `Van spaarrekening gehaald: ${euro(-o.gespaard)}` : `Naar spaarrekening: ${euro(o.gespaard)}`, ...(uit.length ? ['', '*Uitgaven*', ...rijen(uit)] : []), ...(ink.length ? ['', '*Inkomen*', ...rijen(ink)] : []),
+  const w = werkelijk(), o = overzicht(w, w.gem), { uit, ink } = lijsten(w), keus = inKeuze(uit), deel = keus && keus.reduce((s, x) => s + x.c, 0), rijen = l => l.map(x => `• ${x.naam}: ${euro(x.c)}`);
+  return ['*Huishoudbudget, gemiddeld per maand*', periodeTekst(w), '', `Inkomen: ${euro(o.inkomen)}`, ...(keus ? [`Gekozen uitgaven: ${euro(deel)}`, `Andere uitgaven: ${euro(o.uitgaven - deel)}`] : [`Uitgaven: ${euro(o.uitgaven)}`]), `*${o.over < 0 ? 'Tekort' : 'Over'}: ${euro(Math.abs(o.over))}*`,
+    o.gespaard < 0 ? `Van spaarrekening gehaald: ${euro(-o.gespaard)}` : `Naar spaarrekening: ${euro(o.gespaard)}`, ...(uit.length ? ['', keus ? '*Gekozen uitgaven*' : '*Uitgaven*', ...rijen(keus || uit)] : []), ...(ink.length ? ['', '*Inkomen*', ...rijen(ink)] : []),
     ...(w.indelen.length ? ['', `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`] : [])].join('\n').replace(/\u00a0/g, ' ');
 }
 function deelVenster() {
@@ -432,7 +433,7 @@ function wisVenster() {
     el('div', { className: 'rijknop' }, knop('Alles wissen', () => {
       try { for (const k of Object.keys(localStorage)) if (k.startsWith('huishoudbudget-')) localStorage.removeItem(k); }
       catch { sluit(); return meldOpslag('Wissen is niet gelukt.'); }
-      data = null; ing = leegIng(); gedaan = []; overgeslagen.clear(); open.clear(); verbergToast(); sluit(); meldOpslag(''); teken();
+      data = null; ing = leegIng(); gekozen = null; gedaan = []; overgeslagen.clear(); open.clear(); verbergToast(); sluit(); meldOpslag(''); teken();
     }, 'gevaar'))]);
 }
 
@@ -1203,12 +1204,26 @@ function overzicht(w, haal) {
   const over = inkomen - uitgaven, gespaard = haal(SPAREN), gedekt = som(doelen) - tekort; // gedekt: uitgaven die een spaardoel betaalde
   return { inkomen, uitgaven, over, gespaard, gedekt, rest: over - gespaard - gedekt };
 }
-const overzichtRegels = o => [regel2('Inkomen', euro(o.inkomen)), regel2('Uitgaven', euro(o.uitgaven)), el('div', { className: 'r2 totaal' }, el('b', {}, o.over < 0 ? 'Tekort' : 'Over'), el('b', { className: 'bedrag ' + (o.over < 0 ? 'rood' : '') }, euro(Math.abs(o.over)))),
+// Zelf gekozen uitgaven, alleen om te bekijken: Over en Sparen blijven over alle uitgaven gaan. null: alles.
+const SLEUTEL_KEUZE = 'huishoudbudget-keuze';
+let gekozen = null;
+function laadKeuze() { gekozen = null; try { const l = JSON.parse(localStorage.getItem(SLEUTEL_KEUZE)); if (Array.isArray(l) && l.length) gekozen = new Set(l); } catch {} }
+function zetKeuze(ids) { gekozen = ids && new Set(ids); try { gekozen ? localStorage.setItem(SLEUTEL_KEUZE, JSON.stringify([...gekozen])) : localStorage.removeItem(SLEUTEL_KEUZE); meldOpslag(''); } catch { meldOpslag('Je keuze is niet bewaard. Misschien is de opslag vol.'); } teken(); }
+const inKeuze = uit => { const l = gekozen ? uit.filter(x => gekozen.has(x.id)) : uit; return l.length && l.length < uit.length ? l : null; };
+function keuzeUitgaven() {
+  const { uit } = lijsten(werkelijk()), aan = new Set((inKeuze(uit) || uit).map(x => x.id)), vinken = [];
+  const samen = el('b', { className: 'bedrag', role: 'status' }), ok = el('button', { className: 'knop hoofd' }, 'Toon deze');
+  const tel = () => { samen.textContent = euro(uit.reduce((s, x) => s + (aan.has(x.id) ? x.c || 0 : 0), 0)); ok.disabled = !aan.size; }, alles = j => { aan.clear(); for (const [v, id] of vinken) { v.checked = j; if (j) aan.add(id); } tel(); };
+  const rijen = uit.map(x => { const v = el('input', { type: 'checkbox', checked: aan.has(x.id) }); vinken.push([v, x.id]); v.onchange = () => { v.checked ? aan.add(x.id) : aan.delete(x.id); tel(); }; return el('label', { className: 'vink' }, v, el('span', { style: 'flex:1;min-width:0' }, x.naam), el('span', { className: 'bedrag' }, x.c === null ? '–' : euro(x.c))); });
+  tel();
+  toonVenster('Welke uitgaven?', [el('div', { className: 'vast' }, el('div', { className: 'r2 totaal' }, el('b', {}, 'Samen per maand'), samen), el('div', { className: 'duo' }, knop('Alles uit', () => alles(false)), knop('Alles aan', () => alles(true)), ok)), ...rijen], () => { zetKeuze(aan.size === uit.length ? null : aan); sluit(); });
+}
+const overzichtRegels = (o, deel = null) => [regel2('Inkomen', euro(o.inkomen)), ...(deel === null ? [regel2('Uitgaven', euro(o.uitgaven))] : [regel2('Gekozen uitgaven', euro(deel)), regel2('Andere uitgaven', euro(o.uitgaven - deel))]), el('div', { className: 'r2 totaal' }, el('b', {}, o.over < 0 ? 'Tekort' : 'Over'), el('b', { className: 'bedrag ' + (o.over < 0 ? 'rood' : '') }, euro(Math.abs(o.over)))),
   o.gespaard < 0 ? regel2('Van spaarrekening gehaald', euro(-o.gespaard)) : regel2('Naar spaarrekening', euro(o.gespaard)), o.gedekt ? regel2('Betaald van spaardoelen', euro(o.gedekt)) : null, regel2('Blijft over na sparen', euro(o.rest), o.rest < 0 ? 'rood' : '')];
 function overzichtVenster() {
-  const w = werkelijk(), ms = [...new Set([...w.vol, ...ing.tx.map(x => x.d.slice(0, 7))])].sort().reverse().slice(0, 24);
+  const w = werkelijk(), keus = inKeuze(lijsten(w).uit), ms = [...new Set([...w.vol, ...ing.tx.map(x => x.d.slice(0, 7))])].sort().reverse().slice(0, 24);
   toonVenster('Overzicht per maand', [el('p', { className: 'zacht' }, 'Sparen telt niet als uitgave. Een maand kan schommelen, bijvoorbeeld door vakantiegeld of een jaarrekening.'),
-    ...ms.map(m => el('div', { className: 'blok', 'data-maand': m }, el('h3', {}, toonMaand(m)), w.vol.includes(m) ? null : el('p', { className: 'zacht' }, 'Niet volledig, telt niet mee in het gemiddelde.'), ...overzichtRegels(overzicht(w, d => w.maand(d, m)))))]);
+    ...ms.map(m => el('div', { className: 'blok', 'data-maand': m }, el('h3', {}, toonMaand(m)), w.vol.includes(m) ? null : el('p', { className: 'zacht' }, 'Niet volledig, telt niet mee in het gemiddelde.'), ...overzichtRegels(overzicht(w, d => w.maand(d, m)), keus && keus.reduce((s, x) => s + w.maand(x.id, m), 0))))]);
 }
 // Uitgaven en inkomen als één platte lijst, hoogste bedrag eerst.
 function lijsten(w) {
@@ -1225,19 +1240,20 @@ function tekenWerkelijk() {
   $('delen').hidden = true;
   if (!ing.periodes.length && !ing.tx.length) return $('werkelijk').replaceChildren(el('div', { className: 'blok' }, el('h3', {}, 'Zie waar je geld blijft'),
     el('p', { className: 'zacht' }, 'Importeer je af- en bijschrijvingen van Mijn ING. Alles blijft op dit toestel.'), el('div', { className: 'rijknop' }, knop('ING-bestand importeren', kiesIng, 'hoofd'))));
-  const w = werkelijk(), na = nakijkLijst(w), { uit, ink } = lijsten(w), kort = c => c === null ? '–' : euro(c); $('delen').hidden = !w.vol.length; const nieuwste = laatsteMaand(ing.periodes);
+  const w = werkelijk(), na = nakijkLijst(w), { uit, ink } = lijsten(w), kort = c => c === null ? '–' : euro(c); $('delen').hidden = !w.vol.length; const nieuwste = laatsteMaand(ing.periodes), keus = inKeuze(uit), som = l => l.reduce((s, x) => s + (x.c || 0), 0);
   const eind = ing.periodes.reduce((a, p) => p[2] > a ? p[2] : a, ''), dub = dubbeleAankopen(w).size, open_ = w.kaart.filter(k => k.open).length;
   const klik = id => id === KAARTREST ? creditcardVenster() : id.startsWith(TEKORT) ? spaardoelVenster(id.slice(TEKORT.length)) : doelVenster(id);
-  const kaart = (titel, l) => el('section', { className: 'kaart', 'data-lijst': titel }, el('h2', {}, el('span', {}, titel, el('small', { className: 'zacht' }, 'Gemiddeld per maand'))),
+  const kaart = (titel, l, boven = null) => el('section', { className: 'kaart', 'data-lijst': titel }, el('h2', {}, el('span', {}, titel, el('small', { className: 'zacht' }, 'Gemiddeld per maand'))), boven,
     ...l.map(x => el('button', { type: 'button', className: 'rij', 'data-f': x.id, onclick: () => klik(x.id) }, el('span', {}, x.naam, x.id !== KAARTREST ? null : el('small', { className: dub ? 'rood' : 'zacht' }, dub ? `Mogelijk dubbel geteld: ${dub}` : open_ ? `${keer(open_, 'aflossing', 'aflossingen')} nog verdelen` : 'Alles is verdeeld')), el('span', { className: 'bedrag' }, kort(x.c)))),
     l.length ? null : el('p', { className: 'leeg zacht' }, 'Nog niets ingedeeld.'));
   $('werkelijk').replaceChildren(
     el('p', { className: 'zacht uitlegw' }, periodeTekst(w), ...(eind ? [' Bijgewerkt t/m ', el('span', { className: 'bedrag' }, toonDatum(eind)), '.'] : [])),
     w.vol.includes(nieuwste) ? '' : knop(`${toonMaand(nieuwste).replace(/^./, c => c.toUpperCase())} ook laten meetellen`, () => { const b = structuredClone(ing); b.mee = nieuwste; bewaarIng(b); }),
     ...(na.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `${keer(na.length, 'naam', 'namen')} nakijken`), el('p', { className: 'zacht' }, w.indelen.length ? `${open_nog(w)} telt nog niet mee.` : na.some(a => a.vreemd) ? 'Er staan namen bij Boodschappen die geen supermarkt lijken.' : 'Deze staan misschien bij de verkeerde post.')), knop('Nakijken', () => { overgeslagen.clear(); gedaan = []; eenVoorEen = losseBood = false; nakijkVenster(); }, 'hoofd'))] : []),
-    ...(w.vol.length && uit.length + ink.length ? [el('section', { className: 'blok', 'data-overzicht': '' }, el('h2', {}, 'Overzicht'), el('p', { className: 'zacht' }, 'Gemiddeld per maand'), ...overzichtRegels(overzicht(w, w.gem)),
+    ...(w.vol.length && uit.length + ink.length ? [el('section', { className: 'blok', 'data-overzicht': '' }, el('h2', {}, 'Overzicht'), el('p', { className: 'zacht' }, 'Gemiddeld per maand'), ...overzichtRegels(overzicht(w, w.gem), keus && som(keus)),
       w.indelen.length ? el('p', { className: 'zacht' }, `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`) : null, el('div', { className: 'duo' }, knop('Bekijk per maand', overzichtVenster)))] : []),
-    el('div', { className: 'kaarten' }, kaart('Uitgaven', uit), kaart('Inkomen', ink)),
+    el('div', { className: 'kaarten' }, kaart('Uitgaven', keus || uit, uit.length < 2 ? null : el('div', { className: 'keuzebalk' }, keus ? el('div', { className: 'r2 totaal' }, el('b', {}, `Samen, ${keus.length} van ${uit.length} posten`), el('b', { className: 'bedrag' }, w.vol.length ? euro(som(keus)) : '–')) : null,
+      el('div', { className: 'duo' }, knop(keus ? 'Keuze wijzigen' : 'Kies welke uitgaven', keuzeUitgaven), keus ? knop('Toon alles', () => zetKeuze(null)) : null))), kaart('Inkomen', ink)),
     el('div', { className: 'onder' }, w.kaart.length ? knop('Creditcard', () => creditcardVenster()) : '', knop('Sparen', sparenVenster), knop('ING-bestand importeren', kiesIng)));
 }
 function wisIngVenster() {
@@ -1254,8 +1270,8 @@ $('startImport').onclick = () => importVenster();
 $('startIng').onclick = () => { data = leeg(); bewaar(); kiesIng(); };
 $('delen').onclick = deelVenster;
 $('menu').onclick = menuVenster;
-addEventListener('storage', e => { if (e.key === SLEUTEL || e.key === SLEUTEL_ING || e.key === null) { verbergToast(); laad(); laadIng(); if (!data && venster.open) sluit(); teken(); } });
-laad(); laadIng(); teken();
+addEventListener('storage', e => { if (e.key === SLEUTEL || e.key === SLEUTEL_ING || e.key === SLEUTEL_KEUZE || e.key === null) { verbergToast(); laad(); laadIng(); laadKeuze(); if (!data && venster.open) sluit(); teken(); } });
+laad(); laadIng(); laadKeuze(); teken();
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // Android zet een open app soms alleen terug op het scherm. Kijk dan ook of er een nieuwe versie is.

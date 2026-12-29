@@ -28,6 +28,7 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 
 ## Creditcard en spaargeld
 
+- Bij Uitgaven kies je zelf welke posten je ziet, met een eigen totaal. Die keuze staat alleen op het toestel; Over en Sparen blijven over alle uitgaven gaan.
 - Het overzicht toont inkomen min uitgaven. Sparen is geen uitgave en staat apart.
 - Een post mag een `jaarbedrag` hebben; het bedrag per maand is dat gedeeld door twaalf. Spaardoelen staan in `"spaardoelen":[{"naam":"Voorbeeld","jaarbedrag":1200}]` en tellen niet mee bij de uitgaven.
 - Een creditcardaflossing is een verrekening: je verdeelt hem óf je voert losse aankopen in, nooit allebei. Het onverdeelde deel telt mee bij de uitgaven.
