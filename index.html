@@ -115,7 +115,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '2.2.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '2.3.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -405,6 +405,7 @@ function deelTekst() {
   const w = werkelijk(), o = overzicht(w, w.gem), { uit, ink } = lijsten(w), keus = inKeuze(uit), deel = keus && keus.reduce((s, x) => s + x.c, 0), rijen = l => l.map(x => `• ${x.naam}: ${euro(x.c)}`);
   return ['*Huishoudbudget, gemiddeld per maand*', periodeTekst(w), '', `Inkomen: ${euro(o.inkomen)}`, ...(keus ? [`Gekozen uitgaven: ${euro(deel)}`, `Andere uitgaven: ${euro(o.uitgaven - deel)}`] : [`Uitgaven: ${euro(o.uitgaven)}`]), `*${o.over < 0 ? 'Tekort' : 'Over'}: ${euro(Math.abs(o.over))}*`,
     o.gespaard < 0 ? `Van spaarrekening gehaald: ${euro(-o.gespaard)}` : `Naar spaarrekening: ${euro(o.gespaard)}`, ...(uit.length ? ['', keus ? '*Gekozen uitgaven*' : '*Uitgaven*', ...rijen(keus || uit)] : []), ...(ink.length ? ['', '*Inkomen*', ...rijen(ink)] : []),
+    ...(w.een.length ? ['', '*Eenmalige uitgaven, niet in het gemiddelde*', ...[...w.een].reverse().map(a => `• ${a.naam}, ${toonDatum(a.x.d)}: ${euro(a.c)}`)] : []),
     ...(w.indelen.length ? ['', `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`] : [])].join('\n').replace(/\u00a0/g, ' ');
 }
 function deelVenster() {
@@ -650,7 +651,7 @@ function werkelijk() {
   // Een opname van de spaarrekening blijft een opname, ook als hij als uitzondering aan een spaardoel hangt.
   const isOpname = x => x.c > 0 && isDoel(x.o) && vanPartij(x) === SPAREN;
   const doelVan = x => isOpname(x) ? SPAREN : geldig(x.o) ? x.o : vanPartij(x);
-  const regels = [], opnames = [], kaart = [], indelen = new Map(), vol = volleMaanden(ing.periodes, ing.mee);
+  const regels = [], opnames = [], kaart = [], een = [], eenPer = new Map(), indelen = new Map(), vol = volleMaanden(ing.periodes, ing.mee);
   let vooruit = 0; // aankopen die al meetellen, maar pas met een latere aflossing worden betaald
   ing.tx.forEach((x, i) => {
     const doel = doelVan(x), naam = partij.get(x.p).naam;
@@ -665,6 +666,7 @@ function werkelijk() {
     }
     if (doel === SPAREN && x.c > 0) { const s = isDoel(x.s) ? x.s : isOpname(x) ? x.o : x.s === GEEN ? GEEN : null; opnames.push({ x, i, s, jaar: x.j || +x.d.slice(0, 4) }); }
     regels.push({ d: x.d, c: posten.get(doel) === 'inkomen' ? x.c : -x.c, naam, doel });
+    if (x.e === 1 && ['vast', 'flexibel'].includes(posten.get(doel))) { een.push({ x, i, naam, doel, c: -x.c }); const k = doel + '|' + x.d.slice(0, 7); eenPer.set(k, (eenPer.get(k) || 0) - x.c); }
   });
   // Spaardoelen: opnames en teruggaven dekken per jaar eerst de vroegste uitgaven. Wat overblijft, komt uit het maandbudget.
   const jaren = new Map();
@@ -679,8 +681,9 @@ function werkelijk() {
   const som = new Map();
   for (const r of regels) { const m = r.d.slice(0, 7); if (!som.has(r.doel)) som.set(r.doel, new Map()); som.get(r.doel).set(m, (som.get(r.doel).get(m) || 0) + r.c); }
   const maand = (doel, m) => som.get(doel)?.get(m) || 0;
-  const gem = doel => vol.length ? Math.round(vol.reduce((s, m) => s + maand(doel, m), 0) / vol.length) || 0 : null;
-  return { vol, maand, gem, som, doelVan, partij, regels, opnames, kaart, jaren, jaar: (id, j) => jaren.get(id + '|' + j) || { id, j, uit: 0, spaargeld: 0, tekort: 0, regels: [], opnames: [] },
+  const gem = doel => vol.length ? Math.round(vol.reduce((s, m) => s + maand(doel, m) - (eenPer.get(doel + '|' + m) || 0), 0) / vol.length) || 0 : null;
+  const alleenEen = doel => { const n = een.filter(z => z.doel === doel).length; return n > 0 && n === regels.filter(z => z.doel === doel).length; };
+  return { vol, maand, gem, een, alleenEen, som, doelVan, partij, regels, opnames, kaart, jaren, jaar: (id, j) => jaren.get(id + '|' + j) || { id, j, uit: 0, spaargeld: 0, tekort: 0, regels: [], opnames: [] },
     indelen: [...indelen.values()].sort((a, b) => Math.abs(b.c) - Math.abs(a.c)) };
 }
 // Zoekt creditcardaankopen die ook op de betaalrekening of bij een andere aankoop staan. Sleutel: transactienummer|aankoopnummer.
@@ -712,6 +715,7 @@ function controleerIng(j, d) {
     if (e.a) uit.a = Array.isArray(e.a) && e.a.every(q => q && dag(q.d) && tekst(q.n) && geheel(q.c)) ? e.a.map(q => ({ d: q.d, n: q.n, c: q.c, p: doel(q.p), ...(q.ok ? { ok: 1 } : {}) })) : nee();
     if (e.s) uit.s = e.s === GEEN ? GEEN : doel(e.s);
     if (e.j) uit.j = geheel(e.j) ? e.j : nee();
+    if (e.e) uit.e = e.e === 1 || e.e === 2 ? e.e : nee();
     if (e.t) uit.t = tekst(e.t) ? e.t : nee();
     return uit;
   });
@@ -723,7 +727,7 @@ function controleerIng(j, d) {
 function ingNaarBackup(d, b) {
   const plek = new Map(alleGroepen(d).flatMap(({ type, groep, i }) => groep.posten.map((p, k) => [p.id, [type, i, k]]))), nr = new Map(b.partijen.map((p, i) => [p.id, i]));
   const doel = x => SPECIAAL.has(x) ? x : plek.get(x) || null;
-  const extra = x => { const e = {}; if (x.v) e.v = x.v.map(([p, c]) => [doel(p), c]); if (x.a) e.a = x.a.map(k => ({ ...k, p: doel(k.p) })); const s = x.s === GEEN ? GEEN : doel(x.s); if (s) e.s = s; if (x.j) e.j = x.j; if (x.t) e.t = x.t; return Object.keys(e).length ? e : null; };
+  const extra = x => { const e = {}; if (x.v) e.v = x.v.map(([p, c]) => [doel(p), c]); if (x.a) e.a = x.a.map(k => ({ ...k, p: doel(k.p) })); const s = x.s === GEEN ? GEEN : doel(x.s); if (s) e.s = s; if (x.j) e.j = x.j; if (x.t) e.t = x.t; if (x.e) e.e = x.e; return Object.keys(e).length ? e : null; };
   return { zout: b.zout, partijen: b.partijen.map(p => ({ naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel || false, ...(p.ok ? { ok: 1 } : {}), ...(p.tip ? { tip: p.tip } : {}) })),
     transacties: b.tx.map(x => [x.d, x.c, nr.get(x.p), x.r, x.h, ...(extra(x) ? [doel(x.o), extra(x)] : doel(x.o) ? [doel(x.o)] : [])]), periodes: b.periodes, keuzes: Object.entries(b.keuzes).map(([h, k]) => [h, ...k]), ...(b.mee ? { mee: b.mee } : {}) };
 }
@@ -883,6 +887,7 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
   // Hoe jij eerder een naam met dezelfde eerste twee woorden indeelde, geldt alleen als dat steeds dezelfde post was.
   const geleerd = new Map(), begin = n => { const s = woorden(n); return s.length > 1 ? s.slice(0, 2).join(' ') : ''; };
   for (const p of ing.partijen) if (posten.some(q => q.id === p.doel) && begin(p.naam) && !vreemd(p)) { const b = begin(p.naam); geleerd.set(b, geleerd.has(b) && geleerd.get(b) !== p.doel ? null : p.doel); }
+  const betaald = new Map(); for (const x of ing.tx) { const q = w.partij.get(x.p); if (x.c < 0 && begin(q.naam) && geleerd.get(begin(q.naam)) === w.doelVan(x)) betaald.set(begin(q.naam), (betaald.get(begin(q.naam)) || 0) - x.c); }
   const paren = [], mist = uit.mist = new Map(), ontbreekt = (naar, id) => { if (!mist.has(naar)) mist.set(naar, []); mist.get(naar).push(id); };
   for (const { partij: p, c } of w.indelen) {
     const tw = twijfelOver(p); if (tw === 'sparen' || tw === 'creditcard' || !c) continue;
@@ -893,6 +898,7 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
     const past = q => { const k = Object.keys(APART).find(k => APART[k].post.test(q.n)); return !k || (apart === k && (k === 'hypotheek' || woorden(q.n).every(s => APART[k].post.test(s) || GEWOON.has(s) || ws.has(s)))); };
     if (apart) { const q = ps.filter(q => APART[apart].post.test(q.n) && past(q)); if (q.length) { zet(dichtst(q, midden), apart); continue; } if (apart === 'hypotheek' && c < 0) ontbreekt(HYPOTHEEK[4], p.id); }
     const zelfde = !apart && !tikkie && geleerd.get(begin(p.naam)); if (zelfde && ps.some(q => q.id === zelfde)) { zet(zelfde, 'zoals een eerdere naam'); continue; }
+    if (c > 0 && zelfde && c <= (betaald.get(begin(p.naam)) || 0) && uitg.some(q => q.id === zelfde)) { zet(zelfde, 'teruggave'); continue; }
     const opNaam = apart ? [] : ps.filter(q => past(q) && !(/energie|stroom/.test(q.n) && TANKEN.test(naam)) && ((q.n.length > 1 && !GEWOON.has(q.n) && (' ' + [...ws].join(' ') + ' ').includes(' ' + woorden(q.n).join(' ') + ' ')) || (!tikkie && woorden(q.n).some(s => s.length > 3 && !GEWOON.has(s) && ws.has(s)))));
     if (opNaam.length) { zet(dichtst(opNaam, midden), 'zelfde naam als de post'); continue; }
     if (tikkie) continue;
@@ -974,7 +980,7 @@ function nakijkLijst(w) { // alles wat nog geen post heeft of mogelijk verkeerd 
   const al = new Set(lijst.map(a => a.id)), raar = new Map(ing.partijen.filter(p => !al.has(p.id) && vreemd(p)).map(p => [p.id, { id: p.id, naam: p.naam, n: 0, c: 0, naar: null, nu: p.doel, vreemd: true }]));
   if (raar.size) for (const x of ing.tx) if (!x.o && raar.has(x.p)) { const a = raar.get(x.p); a.n++; a.c += x.c; }
   for (const a of raar.values()) if (a.n) lijst.push({ ...a, klein: a.c < 0 && -a.c / maanden <= 1000 });
-  return Object.assign(lijst.sort((a, b) => a.klein - b.klein || Math.abs(b.c) - Math.abs(a.c)), { maanden });
+  return Object.assign(lijst.sort((a, b) => a.klein - b.klein || Math.abs(b.c) - Math.abs(a.c) || a.c - b.c), { maanden });
 }
 function onthoud(doe, id) { const voor = ing, d = JSON.stringify(data); doe(); if (ing !== voor) gedaan.push({ voor, d, na: ing, dna: JSON.stringify(data), id }); }
 function vorige() {
@@ -1031,13 +1037,14 @@ function kiesNaam(id, terug) { // vanuit een post: dezelfde grote knoppen
 }
 function partijVenster(id, terug, max = 50) {
   const p = ing.partijen.find(x => x.id === id); if (!p) return weg();
-  const txs = ing.tx.filter(x => x.p === id).reverse();
+  const txs = ing.tx.filter(x => x.p === id).reverse(), w = werkelijk(), kanEen = x => ['vast', 'flexibel'].includes(alleGroepen().find(g => g.groep.posten.some(q => q.id === w.doelVan(x)))?.type);
   toonVenster(p.naam, [el('div', { className: 'rijknop' }, knop('Terug', terug)),
-    el('div', { className: 'blok' }, el('h3', {}, keer(txs.length, 'betaling', 'betalingen')), el('p', { className: 'zacht' }, 'Hoort één betaling ergens anders bij? Kies dat dan hier. Dat wordt direct bewaard.'),
+    el('div', { className: 'blok' }, el('h3', {}, keer(txs.length, 'betaling', 'betalingen')), el('p', { className: 'zacht' }, 'Hoort één betaling ergens anders bij, of was iets eenmalig? Kies dat dan hier. Dat wordt direct bewaard.'),
       ...txs.slice(0, max).map(x => {
         const u = kiesDoel(x.o, 'Zoals alle andere', `Uitzondering voor ${toonDatum(x.d)}, ${afBij(x.c)}`), i = ing.tx.indexOf(x);
         u.onchange = () => { const b = structuredClone(ing); if (u.value) b.tx[i].o = u.value; else delete b.tx[i].o; bewaarIng(b); };
-        return el('div', { className: 'vraag' }, regel2(toonDatum(x.d), afBij(x.c)), u);
+        const v = el('input', { type: 'checkbox', checked: x.e === 1 }); v.onchange = () => { const b = structuredClone(ing); b.tx[i].e = v.checked ? 1 : 2; bewaarIng(b); };
+        return el('div', { className: 'vraag' }, regel2(toonDatum(x.d), afBij(x.c)), u, x.c < 0 && kanEen(x) ? el('label', { className: 'vink' }, v, 'Eenmalig, niet in het gemiddelde') : null);
       }), txs.length > max ? knop(`Toon meer (nog ${txs.length - max})`, () => partijVenster(id, terug, max + 100)) : null)]);
 }
 function doelVenster(doel, max = 40) {
@@ -1220,14 +1227,44 @@ function keuzeUitgaven() {
 }
 const overzichtRegels = (o, deel = null) => [regel2('Inkomen', euro(o.inkomen)), ...(deel === null ? [regel2('Uitgaven', euro(o.uitgaven))] : [regel2('Gekozen uitgaven', euro(deel)), regel2('Andere uitgaven', euro(o.uitgaven - deel))]), el('div', { className: 'r2 totaal' }, el('b', {}, o.over < 0 ? 'Tekort' : 'Over'), el('b', { className: 'bedrag ' + (o.over < 0 ? 'rood' : '') }, euro(Math.abs(o.over)))),
   o.gespaard < 0 ? regel2('Van spaarrekening gehaald', euro(-o.gespaard)) : regel2('Naar spaarrekening', euro(o.gespaard)), o.gedekt ? regel2('Betaald van spaardoelen', euro(o.gedekt)) : null, regel2('Blijft over na sparen', euro(o.rest), o.rest < 0 ? 'rood' : '')];
+/* Eenmalige uitgaven: tellen in hun eigen maand, maar niet in het gemiddelde. x.e: 1 eenmalig, 2 gewoon meetellen, leeg nog niet gekozen */
+const EENMALIG_VANAF = 25000, KEERT_TERUG = /belasting|verzeker|gemeente|waterschap|heffing|contributie|abonnement|hypothe|\bhuur\b|energie|\blease|collegegeld|schoolgeld|lidmaatschap/;
+function grootEenmalig(w) { // grote betalingen aan een naam die verder niets van die omvang kreeg, en die niet zijn terugbetaald
+  const gewoon = new Set(alleGroepen().filter(g => g.type === 'vast' || g.type === 'flexibel').flatMap(g => g.groep.posten.map(p => p.id))), per = new Map(), terug = new Set();
+  for (const x of ing.tx) { if (!per.has(x.p)) per.set(x.p, []); per.get(x.p).push(x); if (x.c > 0) terug.add(w.doelVan(x) + '|' + x.c); }
+  return ing.tx.flatMap((x, i) => {
+    const doel = w.doelVan(x), p = w.partij.get(x.p); if (x.e || x.c > -EENMALIG_VANAF || !gewoon.has(doel)) return [];
+    const soort = SOORTEN.find(([wie]) => wie.test(plat(p.naam))), post = plat(naamVan(doel));
+    if (soort === BOODSCHAP || (soort && soort[4].startsWith('vast|')) || KEERT_TERUG.test(plat(p.naam)) || KEERT_TERUG.test(post) || soortVan(p) || terug.has(doel + '|' + -x.c) || per.get(x.p).some(y => y !== x && y.c <= x.c / 2)) return [];
+    return [{ x, i, naam: p.naam, doel, c: -x.c }];
+  }).sort((a, b) => b.c - a.c);
+}
+function eenmaligKiezen() {
+  const l = grootEenmalig(werkelijk()), aan = new Set(l.map(a => a.i)), ok = el('button', { className: 'knop hoofd' }), tel = () => { ok.textContent = !aan.size ? 'Allemaal gewoon meetellen' : aan.size === l.length ? 'Allemaal eenmalig' : `Deze ${getal(aan.size)} eenmalig`; }; tel();
+  toonVenster('Eenmalige uitgaven?', [el('p', {}, 'Deze grote betalingen kwamen maar één keer voor. Haal het vinkje weg bij wat vaker terugkomt, zoals een jaarrekening.'), el('p', { className: 'zacht' }, 'Eenmalige uitgaven tellen niet mee in het gemiddelde per maand. Je ziet ze apart, met het volle bedrag.'),
+    el('div', { className: 'vast' }, el('div', { className: 'duo' }, ok)), ...l.map(a => { const v = el('input', { type: 'checkbox', checked: true }); v.onchange = () => { v.checked ? aan.add(a.i) : aan.delete(a.i); tel(); }; return el('label', { className: 'vink', 'data-een': a.naam }, v, el('span', { style: 'flex:1;min-width:0;overflow-wrap:anywhere' }, a.naam, el('small', { className: 'zacht' }, `${toonDatum(a.x.d)}, ${naamVan(a.doel)}`)), el('span', { className: 'bedrag' }, euro(a.c))); })],
+    () => { const b = structuredClone(ing); for (const a of l) if (b.tx[a.i]?.h === a.x.h) b.tx[a.i].e = aan.has(a.i) ? 1 : 2; if (bewaarIng(b)) sluit(); });
+}
+const eenRijen = l => l.map(a => el('button', { type: 'button', className: 'rij', onclick: () => eenmaligVenster(a.i, a.x.h) }, el('span', {}, a.naam, el('small', { className: 'zacht' }, `${toonDatum(a.x.d)}, ${naamVan(a.doel)}`)), el('span', { className: 'bedrag' }, euro(a.c))));
+function eenmaligKaart(w) {
+  if (!w.een.length) return '';
+  const l = [...w.een].reverse(), jaren = [...new Set(l.map(a => jaarVan(a.x.d)))];
+  return el('section', { className: 'kaart', 'data-lijst': 'Eenmalig' }, el('h2', {}, el('span', {}, 'Eenmalige uitgaven', el('small', { className: 'zacht' }, 'Tellen niet mee in het gemiddelde'))),
+    ...jaren.flatMap(j => { const d = l.filter(a => jaarVan(a.x.d) === j); return [el('div', { className: 'keuzebalk' }, el('div', { className: 'r2 totaal' }, el('b', {}, `Samen in ${j}`), el('b', { className: 'bedrag' }, euro(d.reduce((s, a) => s + a.c, 0))))), ...eenRijen(d)]; }));
+}
+function eenmaligVenster(i, h) {
+  const x = ing.tx[i]; if (x?.h !== h) return weg(); const w = werkelijk();
+  toonVenster(w.partij.get(x.p).naam, [el('div', { className: 'blok' }, regel2(toonDatum(x.d), afBij(x.c)), regel2('Post', naamVan(w.doelVan(x)))),
+    el('div', { className: 'stapel' }, knop('Toch gewoon laten meetellen', () => { if (wijzigTx(i, h, t => { t.e = 2; })) sluit(); }), knop('Andere post kiezen', () => kiesNaam(x.p, () => eenmaligVenster(i, h))))]);
+}
 function overzichtVenster() {
   const w = werkelijk(), keus = inKeuze(lijsten(w).uit), ms = [...new Set([...w.vol, ...ing.tx.map(x => x.d.slice(0, 7))])].sort().reverse().slice(0, 24);
   toonVenster('Overzicht per maand', [el('p', { className: 'zacht' }, 'Sparen telt niet als uitgave. Een maand kan schommelen, bijvoorbeeld door vakantiegeld of een jaarrekening.'),
-    ...ms.map(m => el('div', { className: 'blok', 'data-maand': m }, el('h3', {}, toonMaand(m)), w.vol.includes(m) ? null : el('p', { className: 'zacht' }, 'Niet volledig, telt niet mee in het gemiddelde.'), ...overzichtRegels(overzicht(w, d => w.maand(d, m)), keus && keus.reduce((s, x) => s + w.maand(x.id, m), 0))))]);
+    ...ms.map(m => el('div', { className: 'blok', 'data-maand': m }, el('h3', {}, toonMaand(m)), w.vol.includes(m) ? null : el('p', { className: 'zacht' }, 'Niet volledig, telt niet mee in het gemiddelde.'), ...overzichtRegels(overzicht(w, d => w.maand(d, m)), keus && keus.reduce((s, x) => s + w.maand(x.id, m), 0)), (c => c ? el('p', { className: 'zacht' }, `Waarvan eenmalig: ${euro(c)}.`) : null)(w.een.filter(a => a.x.d.startsWith(m)).reduce((s, a) => s + a.c, 0))))]);
 }
 // Uitgaven en inkomen als één platte lijst, hoogste bedrag eerst.
 function lijsten(w) {
-  const rij = (id, naam) => ({ id, naam, c: w.gem(id) }), van = (...types) => types.flatMap(t => data[t].flatMap(g => g.posten.map(p => rij(p.id, p.naam)))), klaar = l => l.filter(x => w.som.has(x.id)).sort((a, b) => b.c - a.c);
+  const rij = (id, naam) => ({ id, naam, c: w.gem(id) }), van = (...types) => types.flatMap(t => data[t].flatMap(g => g.posten.map(p => rij(p.id, p.naam)))), klaar = l => l.filter(x => w.som.has(x.id) && !w.alleenEen(x.id)).sort((a, b) => b.c - a.c);
   return { ink: klaar(van('inkomen')), uit: klaar([...van('vast', 'flexibel'), rij(RENTE, naamVan(RENTE)), ...data.doelen.posten.map(p => rij(TEKORT + p.id, `${p.naam}, niet uit spaargeld`)), rij(KAARTREST, 'Creditcard, nog verdelen')]) };
 }
 function periodeTekst(w) {
@@ -1240,7 +1277,7 @@ function tekenWerkelijk() {
   $('delen').hidden = true;
   if (!ing.periodes.length && !ing.tx.length) return $('werkelijk').replaceChildren(el('div', { className: 'blok' }, el('h3', {}, 'Zie waar je geld blijft'),
     el('p', { className: 'zacht' }, 'Importeer je af- en bijschrijvingen van Mijn ING. Alles blijft op dit toestel.'), el('div', { className: 'rijknop' }, knop('ING-bestand importeren', kiesIng, 'hoofd'))));
-  const w = werkelijk(), na = nakijkLijst(w), { uit, ink } = lijsten(w), kort = c => c === null ? '–' : euro(c); $('delen').hidden = !w.vol.length; const nieuwste = laatsteMaand(ing.periodes), keus = inKeuze(uit), som = l => l.reduce((s, x) => s + (x.c || 0), 0);
+  const w = werkelijk(), na = nakijkLijst(w), { uit, ink } = lijsten(w), kort = c => c === null ? '–' : euro(c); $('delen').hidden = !w.vol.length; const groot = grootEenmalig(w), nieuwste = laatsteMaand(ing.periodes), keus = inKeuze(uit), som = l => l.reduce((s, x) => s + (x.c || 0), 0);
   const eind = ing.periodes.reduce((a, p) => p[2] > a ? p[2] : a, ''), dub = dubbeleAankopen(w).size, open_ = w.kaart.filter(k => k.open).length;
   const klik = id => id === KAARTREST ? creditcardVenster() : id.startsWith(TEKORT) ? spaardoelVenster(id.slice(TEKORT.length)) : doelVenster(id);
   const kaart = (titel, l, boven = null) => el('section', { className: 'kaart', 'data-lijst': titel }, el('h2', {}, el('span', {}, titel, el('small', { className: 'zacht' }, 'Gemiddeld per maand'))), boven,
@@ -1252,8 +1289,9 @@ function tekenWerkelijk() {
     ...(na.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `${keer(na.length, 'naam', 'namen')} nakijken`), el('p', { className: 'zacht' }, w.indelen.length ? `${open_nog(w)} telt nog niet mee.` : na.some(a => a.vreemd) ? 'Er staan namen bij Boodschappen die geen supermarkt lijken.' : 'Deze staan misschien bij de verkeerde post.')), knop('Nakijken', () => { overgeslagen.clear(); gedaan = []; eenVoorEen = losseBood = false; nakijkVenster(); }, 'hoofd'))] : []),
     ...(w.vol.length && uit.length + ink.length ? [el('section', { className: 'blok', 'data-overzicht': '' }, el('h2', {}, 'Overzicht'), el('p', { className: 'zacht' }, 'Gemiddeld per maand'), ...overzichtRegels(overzicht(w, w.gem), keus && som(keus)),
       w.indelen.length ? el('p', { className: 'zacht' }, `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`) : null, el('div', { className: 'duo' }, knop('Bekijk per maand', overzichtVenster)))] : []),
+    ...(groot.length ? [el('div', { className: 'blok indelen', 'data-groot': '' }, el('div', {}, el('b', {}, groot.length === 1 ? '1 grote uitgave lijkt eenmalig' : `${getal(groot.length)} grote uitgaven lijken eenmalig`), el('p', { className: 'zacht' }, `Samen ${euro(som(groot))}. Telt nu verspreid mee.`)), knop('Bekijken', eenmaligKiezen))] : []),
     el('div', { className: 'kaarten' }, kaart('Uitgaven', keus || uit, uit.length < 2 ? null : el('div', { className: 'keuzebalk' }, keus ? el('div', { className: 'r2 totaal' }, el('b', {}, `Samen, ${keus.length} van ${uit.length} posten`), el('b', { className: 'bedrag' }, w.vol.length ? euro(som(keus)) : '–')) : null,
-      el('div', { className: 'duo' }, knop(keus ? 'Keuze wijzigen' : 'Kies welke uitgaven', keuzeUitgaven), keus ? knop('Toon alles', () => zetKeuze(null)) : null))), kaart('Inkomen', ink)),
+      el('div', { className: 'duo' }, knop(keus ? 'Keuze wijzigen' : 'Kies welke uitgaven', keuzeUitgaven), keus ? knop('Toon alles', () => zetKeuze(null)) : null))), eenmaligKaart(w), kaart('Inkomen', ink)),
     el('div', { className: 'onder' }, w.kaart.length ? knop('Creditcard', () => creditcardVenster()) : '', knop('Sparen', sparenVenster), knop('ING-bestand importeren', kiesIng)));
 }
 function wisIngVenster() {
