@@ -99,6 +99,7 @@ dialog p{margin-top:10px}
 .vink small{display:block;font-weight:400}.kop{margin-top:20px}.kop p{margin-top:4px}
 summary{display:block;min-height:44px;cursor:pointer;padding-right:28px;position:relative;list-style:none}summary::-webkit-details-marker{display:none}summary span{display:block}summary::after{content:'';position:absolute;right:6px;top:14px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{top:19px;transform:rotate(225deg)}
 .blok>h2{font-size:18px}.totaal{font-size:18px}
+.keus{padding:12px 0;border-top:1px solid var(--rand)}.keus small{display:block}
 .r2 .vink{flex:1;min-width:0}.vast{position:sticky;top:0;background:var(--kaart);padding-block:6px;z-index:1}
 .vink{display:flex;align-items:center;gap:12px;min-height:44px}.vink input{width:24px;height:24px;flex:none}
 .regel{display:block}.jaren{flex-wrap:wrap}.voet.duo{margin:0;flex-wrap:wrap}.melding .knop{color:var(--ink)}
@@ -137,7 +138,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.7.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.7.1'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -916,7 +917,7 @@ function kiesDoel(waarde, leegTekst, label) {
   k.value = waarde || ''; if (k.selectedIndex < 0) k.value = '';
   return k;
 }
-const koppel = (id, doel) => { const b = structuredClone(ing), p = b.partijen.find(x => x.id === id); if (p) { p.doel = doel || null; p.twijfel = 'nee'; } return bewaarIng(b); };
+const koppel = (id, doel) => { const b = structuredClone(ing), p = b.partijen.find(x => x.id === id); if (p) { p.doel = doel || null; p.twijfel = 'nee'; if (doel) p.ok = 1; else delete p.ok; } return bewaarIng(b); };
 /* Voorstellen: de app raadt een post, jij keurt het goed. Alles op het toestel, zonder internet. */
 // Per soort: waar de tegenpartij op lijkt, hoe een passende post of groep kan heten, 1 als het zonder passende post een flexibele uitgave is,
 // nog een 1 als alleen de naam van de post telt en niet die van de groep,
@@ -926,14 +927,14 @@ const SOORTEN = [
   [TANKEN, /benzine|brandstof|diesel|tanken|\bladen\b|^auto(?:kosten)?$/, 1, 1, 'vast|Tanken|auto|Auto'],
   [/\b(albert heijn|ah to go|jumbo|lidl|aldi|plus supermarkt|dirk vd broek|dirk van den broek|coop|ekoplaza|hoogvliet|vomar|dekamarkt|nettorama|jan linders|boni|poiesz|picnic|crisp|supermarkt|slagerij|bakkerij|bakker bart|ah \d+|gall & gall|marqt|spar (?:city|express)|kaashandel|groenteboer)\b/, /boodschap|supermarkt|levensmiddel/, 1, 0, 'flexibel|Boodschappen||Dagelijks'],
   [/\b(ayvens|leaseplan|ald automotive|athlon|arval|alphabet|justlease|directlease|terberg leasing|\w*lease|leasing)\b/, /lease|\bauto\b/, 0, 0, 'vast|Leaseauto|auto|Auto'],
-  [/\b(anwb|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/, 0, 1, 'vast|Onderhoud auto|auto|Auto'],
+  [/\b(anwb(?!.*(?:energie|camping|parkeren))|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/, 0, 1, 'vast|Onderhoud auto|auto|Auto'],
   [/\b(ziggo|kpn|odido|t-mobile|vodafone\w*|simyo|youfone|hollandsnieuwe|lebara|ben nederland|delta fiber|caiway|telecom)\b/, /internet|telefo|mobiel|\btv\b/, 0, 0, 'vast|Internet en telefoon|internet|Internet en telefoon'],
   [/\b(vattenfall|eneco|essent|greenchoice|budget energie|energiedirect\w*|vandebron|oxxio|engie|energie\w*)\b/, /energie|\bgas\b|stroom|elektr/, 0, 0, 'vast|Energie|wonen|Wonen'],
   [/\b(vitens|evides|waternet|brabant water|dunea|pwn|waterbedrijf|waterleiding\w*)\b/, /\bwater(?!schap)/, 0, 0, 'vast|Water|wonen|Wonen'],
   [/\b(waterschap|hoogheemraadschap|gemeente\w*|belastingsamenwerking|bsgr|gblt|cocensus)\b/, /gemeente|waterschap|heffing|\bozb\b/, 0, 0, 'vast|Gemeente en waterschap|wonen|Wonen'],
   [/\b(zilveren kruis|cz|cz groep|vgz|ohra zorg|just(?! eat)|anderzorg|onvz|a\.?s\.?r\.? zorg|menzis|zorg en zekerheid|dsw|ditzo|zorgverzeker\w*|fbto zorg)\b/, /zorg|\bziekte/, 0, 0, 'vast|Zorgverzekering|verzeker|Verzekeringen'],
   [/^voogd\b|\b(voogd (?:&|en|\+) voogd|\w*verzeker\w*|assurantie\w*|nationale-nederlanden|centraal beheer|interpolis|univé|unive|ohra|fbto|inshared|allianz|aegon|asr|nh1816)\b/, /verzeker/, 0, 0, 'vast|Verzekeringen|verzeker|Verzekeringen'],
-  [/\b(q-park|parkmobile|easypark|yellowbrick|\w*parkeer\w*|parking)\b/, /parke/, 0, 0, 'flexibel|Parkeren|auto|Auto'],
+  [/\b(q-park|parkmobile|easypark|yellowbrick|\w*parkeer\w*|parkeren|parking)\b/, /parke/, 0, 0, 'flexibel|Parkeren|auto|Auto'],
   [/\b(ns groep|ns reizigers|ns-\w+|ov-?chip\w*|ovpay|translink|arriva|qbuzz|connexxion|gvb|htm)\b/, /openbaar vervoer|\bov\b|trein/, 0, 0, 'flexibel|Openbaar vervoer|vervoer|Vervoer'],
   [/\b(woningstichting|woningcorporatie|woonstichting)\b/, /\bhuur\b/, 0, 0, 'vast|Huur|wonen|Wonen'], [/\bvve\b|vereniging van eigenaren/, /\bvve\b/, 0, 0, 'vast|VvE|wonen|Wonen'],
   [/\b(thuisbezorgd\w*|just eat|uber eats|deliveroo|mcdonald\w*|burger king|kfc|domino\w*|new york pizza|restaurant|eetcafe|café|cafe|lunchroom|pizzeria|snackbar|cafetaria|starbucks|brasserie|bistro|grand cafe|sushi|kebab|shoarma|grillroom|ijssalon|gelateria|koffie\w*|coffee\w*|bagels?|pannenkoek\w*|ristorante|trattoria|osteria|tapas\w*|steakhouse|eethuis|eetcafé|eetwinkel|bar|pub|taverne|burger(?:me|bar)?|pizza\w*|friet\w*|frituur|snack\w*|lunch\w*|diner|food\w*|kitchen|strandpaviljoen|strandtent|beachclub|vapiano|loetje|happy italy|la place|subway|eetkamer|wok|bakery)\b/, /uit eten|horeca|restaurant|eten buiten/, 1, 0, 'flexibel|Uit eten||Dagelijks'],
@@ -992,9 +993,9 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
   return uit;
 }
 let stap = null; // laatste keer dat er veel tegelijk is gekoppeld, om terug te draaien
-function koppelVeel(lijst) { // [[partij, post], ...]
+function koppelVeel(lijst, eigen) { // [[partij, post], ...]; eigen: namen waarvoor zelf een post is gekozen, die meldt de app niet meer als verkeerd
   const b = structuredClone(ing), voor = ing, naar = new Map(lijst); let n = 0;
-  for (const p of b.partijen) if (naar.has(p.id)) { p.doel = naar.get(p.id); p.twijfel = 'nee'; delete p.ok; n++; }
+  for (const p of b.partijen) if (naar.has(p.id)) { p.doel = naar.get(p.id); p.twijfel = 'nee'; if (eigen?.has(p.id)) p.ok = 1; else delete p.ok; n++; }
   if (!n || !bewaarIng(b)) return;
   stap = { voor, na: ing, n };
 }
@@ -1004,14 +1005,14 @@ function groepVoor(type, woord, nieuweGroep) { // bestaande groep, of een nieuwe
   if (!g) { g = { id: nieuwId(), naam: nieuweGroep, posten: [] }; data[type].push(g); }
   return g;
 }
-function maakPosten(lijst, ook = []) { // [[type|naam|woord|groep, [partij, ...]], ...]: maakt de posten met bedrag 0 en koppelt de namen
+function maakPosten(lijst, ook = [], eigen) { // [[type|naam|woord|groep, [partij, ...]], ...]: maakt de posten met bedrag 0 en koppelt de namen
   const voor = JSON.stringify(data), koppels = [...ook];
   for (const [k, ids] of lijst) {
     const [type, naam, woord, nieuweGroep] = k.split('|'), post = { id: nieuwId(), naam, centen: 0 };
     groepVoor(type, woord, nieuweGroep).posten.push(post); koppels.push(...ids.map(id => [id, post.id]));
   }
   bewaar(); const na = JSON.stringify(data), eerst = ing;
-  if (localStorage.getItem(SLEUTEL) === na) koppelVeel(koppels);
+  if (localStorage.getItem(SLEUTEL) === na) koppelVeel(koppels, eigen);
   if (ing === eerst) { data = JSON.parse(voor); return bewaar(); } // niet gelukt: alles blijft zoals het was
   stap = { ...stap, data: voor, dataNa: na, posten: lijst.length };
 }
@@ -1024,35 +1025,44 @@ function andersIngedeeld(w) {
   return ing.partijen.flatMap(p => {
     const nu = bij.get(p.doel), t = som.get(p.id); if (!nu || p.ok || !t || t.c >= 0 || nu.type === 'inkomen' || soortVan(p) === 'huur' || TIKKIE.test(p.naam) || !SOORTEN.some(s => s[1].test(nu.n))) return [];
     const soort = soortVan(p) ? HYPOTHEEK : SOORTEN.find(([wie]) => wie.test(plat(p.naam))); if (!soort || soort[1].test(nu.n) || soort[1].test(nu.g)) return [];
+    if (soort[0] !== TANKEN && SOORTEN.some(s => s[0].test(plat(p.naam)) && s[1].test(nu.n))) return []; // de naam past ook bij de post waar hij nu staat
     const q = posten.find(q => q.type !== 'inkomen' && soort[1].test(q.n));
     return [{ id: p.id, naam: p.naam, van: nu.id, naar: q ? q.id : MAAK + soort[4], ...t }];
   });
 }
 const MAAK = 'maak:', naarNaam = naar => naar.startsWith(MAAK) ? naar.slice(MAAK.length).split('|')[1] : naamVan(naar);
-const verplaats = (ids, naar) => naar.startsWith(MAAK) ? maakPosten([[naar.slice(MAAK.length), ids]]) : koppelVeel(ids.map(id => [id, naar]));
+const verplaats = (ids, naar) => naar.startsWith(MAAK) ? maakPosten([[naar.slice(MAAK.length), ids]], [], new Set(ids)) : koppelVeel(ids.map(id => [id, naar]), new Set(ids));
+// Keuzelijst met alle posten, en de bekende soorten waar nog geen post voor is.
+function kiesPost(waarde, leegTekst, label) {
+  const k = kiesDoel('', leegTekst, label), best = alleGroepen().flatMap(({ groep }) => groep.posten.map(p => plat(p.naam))), nieuw = [...SOORTEN, HYPOTHEEK].filter(s => !best.some(n => s[1].test(n)));
+  if (nieuw.length) k.append(el('optgroup', { label: 'Nieuwe post maken' }, ...nieuw.map(s => el('option', { value: MAAK + s[4] }, `Nieuw: ${s[4].split('|')[1]}`))));
+  k.value = waarde || ''; if (k.selectedIndex < 0) k.value = '';
+  return k;
+}
 function andersVenster() {
-  const w = werkelijk(), lijst = andersIngedeeld(w), laat = new Set(), per = new Map(), boven = () => { andersVenster(); venster.scrollTop = 0; };
+  const w = werkelijk(), lijst = andersIngedeeld(w), keus = new Map(lijst.map(a => [a.id, a.naar])), per = new Map(), boven = () => { andersVenster(); venster.scrollTop = 0; };
   for (const a of lijst) { if (!per.has(a.naar)) per.set(a.naar, []); per.get(a.naar).push(a); }
   const zoLaten = ids => { const b = structuredClone(ing); for (const p of b.partijen) if (ids.has(p.id)) p.ok = 1; return bewaarIng(b); };
-  const doe = groepen => {
-    const blijft = new Set(groepen.flatMap(([, l]) => l).filter(a => laat.has(a.id)).map(a => a.id)); if (blijft.size) zoLaten(blijft);
-    const maken = [], naar = []; for (const [n, l] of groepen) { const ids = l.filter(a => !laat.has(a.id)).map(a => a.id); if (ids.length) n.startsWith(MAAK) ? maken.push([n.slice(MAAK.length), ids]) : naar.push(...ids.map(id => [id, n])); }
-    if (maken.length) maakPosten(maken, naar); else if (naar.length) koppelVeel(naar);
+  const doe = l => { // de keuze per naam; een lege keuze laat de naam staan
+    const blijft = new Set(), nieuw = new Map(), naar = [];
+    for (const a of l) { const n = keus.get(a.id); if (!n || n === a.van) blijft.add(a.id); else if (n.startsWith(MAAK)) { const k = n.slice(MAAK.length); nieuw.set(k, [...(nieuw.get(k) || []), a.id]); } else naar.push([a.id, n]); }
+    if (blijft.size) zoLaten(blijft);
+    const maken = [...nieuw], eigen = new Set(l.filter(a => keus.get(a.id) !== a.naar).map(a => a.id));
+    if (maken.length) maakPosten(maken, naar, eigen); else if (naar.length) koppelVeel(naar, eigen);
     boven();
   };
-  toonVenster('Staat dit goed?', [terugBlok(boven), !lijst.length ? el('p', {}, 'Alles staat goed, voor zover de app dat kan zien.') : el('p', { className: 'zacht' }, 'Deze namen lijken bij een andere post te horen. Haal het vinkje weg als het nu goed staat.'),
-    lijst.length ? el('div', { className: 'duo' }, knop('Alles verplaatsen', () => doe([...per]), 'hoofd')) : null,
+  toonVenster('Staat dit goed?', [terugBlok(boven), !lijst.length ? el('p', {}, 'Alles staat goed, voor zover de app dat kan zien.') : el('p', { className: 'zacht' }, 'Deze namen lijken bij een andere post te horen. Klopt het voorstel niet, kies dan zelf de goede post.'),
+    lijst.length ? el('div', { className: 'duo' }, knop('Alles bewaren', () => doe(lijst), 'hoofd')) : null,
     ...[...per].map(([naar, l]) => el('details', { className: 'blok', 'data-anders': naarNaam(naar), open: per.size < 3 }, el('summary', {}, el('b', {}, `Naar ${naarNaam(naar)}`), el('span', { className: 'zacht' }, `${keer(l.length, 'naam', 'namen')}${naar.startsWith(MAAK) ? ', nieuwe post' : ''}`)),
-      ...l.sort((a, b) => a.c - b.c).map(a => { const v = el('input', { type: 'checkbox', checked: true }); v.onchange = () => { v.checked ? laat.delete(a.id) : laat.add(a.id); }; return el('label', { className: 'vink' }, v, el('span', {}, a.naam, el('small', { className: 'zacht' }, `${afBij(a.c)} in ${keer(a.n, 'keer', 'keer')}, nu bij ${naamVan(a.van)}`))); }),
-      el('div', { className: 'duo' }, knop('Alleen deze verplaatsen', () => doe([[naar, l]])))))].filter(Boolean));
+      ...l.sort((a, b) => a.c - b.c).map(a => { const v = kiesPost(a.naar, `Zo laten: ${naamVan(a.van)}`, 'Post voor ' + a.naam); v.onchange = () => keus.set(a.id, v.value);
+        return el('div', { className: 'keus' }, el('b', {}, a.naam), el('small', { className: 'zacht' }, `${afBij(a.c)} in ${keer(a.n, 'keer', 'keer')}, nu bij ${naamVan(a.van)}`), v); }),
+      el('div', { className: 'duo' }, knop('Alleen deze bewaren', () => doe(l)))))].filter(Boolean));
 }
 // Lijst met alle namen bij een post, om er veel tegelijk te verplaatsen.
 function verplaatsBlok(w, doel, terug) {
   const som = new Map(); for (const x of ing.tx) if (w.doelVan(x) === doel) { const t = som.get(x.p) || { n: 0, c: 0 }; t.n++; t.c += x.c; som.set(x.p, t); }
   const lijst = ing.partijen.filter(p => som.has(p.id)).sort((a, b) => Math.abs(som.get(b.id).c) - Math.abs(som.get(a.id).c)); if (!lijst.length) return null;
-  const aan = new Set(), los = ing.partijen.filter(p => p.doel === doel).length > 1, waar = kiesDoel('', 'Kies een post', 'Verplaatsen naar');
-  const best = alleGroepen().flatMap(({ groep }) => groep.posten.map(p => plat(p.naam))), nieuw = [...new Set([...SOORTEN.filter(s => s[2] || s[4].startsWith('flexibel')), ...SOORTEN.filter(s => s[0] === TANKEN)])].filter(s => !best.some(n => s[1].test(n)));
-  if (nieuw.length) waar.append(el('optgroup', { label: 'Nieuwe post maken' }, ...nieuw.map(s => el('option', { value: MAAK + s[4] }, `Nieuw: ${s[4].split('|')[1]}`))));
+  const aan = new Set(), los = ing.partijen.filter(p => p.doel === doel).length > 1, waar = kiesPost('', 'Kies een post', 'Verplaatsen naar');
   const ok = knop('', () => { verplaats([...aan], waar.value); terug(); venster.scrollTop = 0; }, 'hoofd'), tel = () => { ok.textContent = `${keer(aan.size, 'naam', 'namen')} verplaatsen`; ok.disabled = !aan.size || !waar.value || waar.value === doel; };
   waar.onchange = tel; tel();
   return el('div', { className: 'blok', 'data-namen': '' }, el('h3', {}, `Namen bij deze post: ${lijst.length}`), los ? el('p', { className: 'zacht' }, 'Vink aan wat hier niet hoort en kies waar het wel hoort.') : null,
