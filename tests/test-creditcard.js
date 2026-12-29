@@ -34,7 +34,7 @@ let ok = 0, mis = 0;
   const vol = async (o) => { const p = await leeg(o); await json(p, BUDGET); await laad(p, RIJEN, '2025-01-01', '2025-02-28'); return p; };
   const gem = (p, n) => p.evaluate(n => werkelijk().gem(id(n)), n);
   const hulp = p => p.evaluate(() => { window.id = n => n.startsWith('~') ? n : alleGroepen().flatMap(g => g.groep.posten).find(x => x.naam === n).id; window.link = (naam, doel) => koppel(ing.partijen.find(q => q.naam === naam).id, id(doel)); });
-  const totaal = async p => (await p.textContent('#werkelijk [data-type=flexibel] .pst')).replace(/\u00a0/g, ' ');
+  const totaal = async p => (await p.textContent('#werkelijk [data-type=flexibel] h2')).replace(/\u00a0/g, ' ');
   const naarDoel = async p => { await p.click('#tabB'); await p.click('#begroting >> text=Vrije tijd'); await p.click('.post >> text=Vakantie'); await p.selectOption('#groep', '~doelen'); await p.click('dialog >> text=Per jaar'); await p.click('text=Bewaren'); await p.click('#tabW'); };
   const test = async (naam, f) => { try { await f(); ok++; console.log('goed  ' + naam); } catch (e) { mis++; console.log('FOUT  ' + naam + '\n      ' + e.message.split('\n').slice(0, 14).join('\n      ')); } };
   const T = p => p.textContent('dialog').then(t => t.replace(/\u00a0/g, ' '));
