@@ -135,7 +135,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.4.2'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.5.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -914,33 +914,39 @@ function kiesDoel(waarde, leegTekst, label) {
 const koppel = (id, doel) => { const b = structuredClone(ing), p = b.partijen.find(x => x.id === id); if (p) { p.doel = doel || null; p.twijfel = 'nee'; } return bewaarIng(b); };
 /* Voorstellen: de app raadt een post, jij keurt het goed. Alles op het toestel, zonder internet. */
 // Per soort: waar de tegenpartij op lijkt, hoe een passende post of groep kan heten, 1 als het zonder passende post een flexibele uitgave is,
-// en nog een 1 als alleen de naam van de post telt en niet die van de groep.
+// nog een 1 als alleen de naam van de post telt en niet die van de groep,
+// en welke post de app kan maken als die ontbreekt: type|naam|woord in de naam van een bestaande groep|nieuwe groep.
 const TANKEN = /\b(shell|esso|tinq|tango|total|totalenergies|texaco|tamoil|argos|avia|gulf|berkman|tanqyou|firezone|supertank|lukoil|tankstation|fastned|allego)\b|^bp\b/;
 const SOORTEN = [
-  [TANKEN, /benzine|brandstof|diesel|tanken|\bladen\b|^auto(?:kosten)?$/, 1, 1],
-  [/\b(albert heijn|ah to go|jumbo|lidl|aldi|plus supermarkt|dirk vd broek|dirk van den broek|coop|ekoplaza|hoogvliet|vomar|dekamarkt|nettorama|jan linders|boni|poiesz|picnic|crisp|supermarkt|slagerij|bakkerij|bakker bart|ah \d+|gall & gall|marqt|spar (?:city|express)|kaashandel|groenteboer)\b/, /boodschap|supermarkt|levensmiddel/, 1],
-  [/\b(ayvens|leaseplan|ald automotive|athlon|arval|alphabet|justlease|directlease|terberg leasing|\w*lease|leasing)\b/, /lease|\bauto\b/],
-  [/\b(anwb|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/, 0, 1],
-  [/\b(ziggo|kpn|odido|t-mobile|vodafone\w*|simyo|youfone|hollandsnieuwe|lebara|ben nederland|delta fiber|caiway|telecom)\b/, /internet|telefo|mobiel|\btv\b/],
-  [/\b(vattenfall|eneco|essent|greenchoice|budget energie|energiedirect\w*|vandebron|oxxio|engie|energie\w*)\b/, /energie|\bgas\b|stroom|elektr/],
-  [/\b(vitens|evides|waternet|brabant water|dunea|pwn|waterbedrijf|waterleiding\w*)\b/, /\bwater(?!schap)/],
-  [/\b(waterschap|hoogheemraadschap|gemeente\w*|belastingsamenwerking|bsgr|gblt|cocensus)\b/, /gemeente|waterschap|heffing|\bozb\b/],
-  [/\b(zilveren kruis|cz|cz groep|vgz|ohra zorg|just|anderzorg|onvz|a\.?s\.?r\.? zorg|menzis|zorg en zekerheid|dsw|ditzo|zorgverzeker\w*|fbto zorg)\b/, /zorg|\bziekte/],
-  [/^voogd\b|\b(voogd (?:&|en|\+) voogd|\w*verzeker\w*|assurantie\w*|nationale-nederlanden|centraal beheer|interpolis|univé|unive|ohra|fbto|inshared|allianz|aegon|asr|nh1816)\b/, /verzeker/],
-  [/\b(q-park|parkmobile|easypark|yellowbrick|\w*parkeer\w*|parking)\b/, /parke/],
-  [/\b(ns groep|ns reizigers|ns-\w+|ov-?chip\w*|ovpay|translink|arriva|qbuzz|connexxion|gvb|htm)\b/, /openbaar vervoer|\bov\b|trein/],
-  [/\b(woningstichting|woningcorporatie|woonstichting)\b/, /\bhuur\b/], [/\bvve\b|vereniging van eigenaren/, /\bvve\b/],
-  [/\b(thuisbezorgd\w*|uber eats|deliveroo|mcdonald\w*|burger king|kfc|domino\w*|new york pizza|restaurant|eetcafe|café|cafe|lunchroom|pizzeria|snackbar|cafetaria|starbucks)\b/, /uit eten|horeca|restaurant|eten buiten/, 1],
-  [/\b(zalando|h&m|c&a|zeeman|wibra|primark|vinted|we fashion|van haren|scapino|kleding\w*|schoenen)\b/, /kleding|kleren|schoen/, 1],
-  [/\b(kruidvat|etos|trekpleister|da drogist\w*|drogist\w*)\b/, /drogist|verzorging/, 1], [/\b(kapper\w*|kapsalon|barbershop)\b/, /kapper|verzorging/, 1],
-  [/\b(apotheek|tandarts\w*|huisarts\w*|infomedics|famed|fysio\w*|ziekenhuis)\b/, /zorgkosten|medisch|tandarts|apotheek|eigen risico/],
-  [/\b(netflix|spotify|disney\w*|videoland|hbo\w*|viaplay|nlziet|prime video|youtube\w*|playstation|sony interactive|nintendo|xbox|steam\w*)\b/, /streaming|gam(?:en|ing|es)/],
-  [/\b(basic-?fit|fit ?for ?free|sportcity|sportschool|sportvereniging|fitness\w*|voetbalvereniging|tennisvereniging|hockeyclub|zwembad)\b/, /sport|fitness/],
-  [/\b(kinderopvang\w*|kinderdagverblijf|gastouder\w*)\b/, /opvang/], [/\b(ouderraad|oudervereniging|basisschool)\b/, /school/],
-  [/\b(bol\.com|bol|coolblue|amazon\w*|mediamarkt|media markt|temu|shein|aliexpress|action|hema|blokker|xenos|flying tiger|decathlon|intertoys|bruna)\b/, /winkel|spullen|huishoud|shoppen/, 1],
-  [/\b(gamma|praxis|karwei|hornbach|ikea|kwantum|leen bakker|intratuin)\b/, /klus|inrichting|in en om het huis|tuin/, 1],
+  [TANKEN, /benzine|brandstof|diesel|tanken|\bladen\b|^auto(?:kosten)?$/, 1, 1, 'vast|Tanken|auto|Auto'],
+  [/\b(albert heijn|ah to go|jumbo|lidl|aldi|plus supermarkt|dirk vd broek|dirk van den broek|coop|ekoplaza|hoogvliet|vomar|dekamarkt|nettorama|jan linders|boni|poiesz|picnic|crisp|supermarkt|slagerij|bakkerij|bakker bart|ah \d+|gall & gall|marqt|spar (?:city|express)|kaashandel|groenteboer)\b/, /boodschap|supermarkt|levensmiddel/, 1, 0, 'flexibel|Boodschappen||Dagelijks'],
+  [/\b(ayvens|leaseplan|ald automotive|athlon|arval|alphabet|justlease|directlease|terberg leasing|\w*lease|leasing)\b/, /lease|\bauto\b/, 0, 0, 'vast|Leaseauto|auto|Auto'],
+  [/\b(anwb|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/, 0, 1, 'vast|Onderhoud auto|auto|Auto'],
+  [/\b(ziggo|kpn|odido|t-mobile|vodafone\w*|simyo|youfone|hollandsnieuwe|lebara|ben nederland|delta fiber|caiway|telecom)\b/, /internet|telefo|mobiel|\btv\b/, 0, 0, 'vast|Internet en telefoon|internet|Internet en telefoon'],
+  [/\b(vattenfall|eneco|essent|greenchoice|budget energie|energiedirect\w*|vandebron|oxxio|engie|energie\w*)\b/, /energie|\bgas\b|stroom|elektr/, 0, 0, 'vast|Energie|wonen|Wonen'],
+  [/\b(vitens|evides|waternet|brabant water|dunea|pwn|waterbedrijf|waterleiding\w*)\b/, /\bwater(?!schap)/, 0, 0, 'vast|Water|wonen|Wonen'],
+  [/\b(waterschap|hoogheemraadschap|gemeente\w*|belastingsamenwerking|bsgr|gblt|cocensus)\b/, /gemeente|waterschap|heffing|\bozb\b/, 0, 0, 'vast|Gemeente en waterschap|wonen|Wonen'],
+  [/\b(zilveren kruis|cz|cz groep|vgz|ohra zorg|just(?! eat)|anderzorg|onvz|a\.?s\.?r\.? zorg|menzis|zorg en zekerheid|dsw|ditzo|zorgverzeker\w*|fbto zorg)\b/, /zorg|\bziekte/, 0, 0, 'vast|Zorgverzekering|verzeker|Verzekeringen'],
+  [/^voogd\b|\b(voogd (?:&|en|\+) voogd|\w*verzeker\w*|assurantie\w*|nationale-nederlanden|centraal beheer|interpolis|univé|unive|ohra|fbto|inshared|allianz|aegon|asr|nh1816)\b/, /verzeker/, 0, 0, 'vast|Verzekeringen|verzeker|Verzekeringen'],
+  [/\b(q-park|parkmobile|easypark|yellowbrick|\w*parkeer\w*|parking)\b/, /parke/, 0, 0, 'flexibel|Parkeren|auto|Auto'],
+  [/\b(ns groep|ns reizigers|ns-\w+|ov-?chip\w*|ovpay|translink|arriva|qbuzz|connexxion|gvb|htm)\b/, /openbaar vervoer|\bov\b|trein/, 0, 0, 'flexibel|Openbaar vervoer|vervoer|Vervoer'],
+  [/\b(woningstichting|woningcorporatie|woonstichting)\b/, /\bhuur\b/, 0, 0, 'vast|Huur|wonen|Wonen'], [/\bvve\b|vereniging van eigenaren/, /\bvve\b/, 0, 0, 'vast|VvE|wonen|Wonen'],
+  [/\b(thuisbezorgd\w*|just eat|uber eats|deliveroo|mcdonald\w*|burger king|kfc|domino\w*|new york pizza|restaurant|eetcafe|café|cafe|lunchroom|pizzeria|snackbar|cafetaria|starbucks|brasserie|bistro|grand cafe|sushi|kebab|shoarma|grillroom|ijssalon|gelateria|koffie\w*|coffee\w*|bagels?|pannenkoek\w*|la place|subway|eetkamer|wok|bakery)\b/, /uit eten|horeca|restaurant|eten buiten/, 1, 0, 'flexibel|Uit eten||Dagelijks'],
+  [/\b(zalando|h&m|c&a|zeeman|wibra|primark|vinted|we fashion|van haren|scapino|kleding\w*|schoenen)\b/, /kleding|kleren|schoen/, 1, 0, 'flexibel|Kleding||Dagelijks'],
+  [/\b(kruidvat|etos|trekpleister|da drogist\w*|drogist\w*)\b/, /drogist|verzorging/, 1, 0, 'flexibel|Drogist||Dagelijks'], [/\b(kapper\w*|kapsalon|barbershop)\b/, /kapper|verzorging/, 1, 0, 'flexibel|Kapper||Dagelijks'],
+  [/\b(apotheek|tandarts\w*|huisarts\w*|infomedics|famed|fysio\w*|ziekenhuis)\b/, /zorgkosten|medisch|tandarts|apotheek|eigen risico/, 0, 0, 'flexibel|Zorgkosten||Dagelijks'],
+  [/\b(netflix|spotify|disney\w*|videoland|hbo\w*|viaplay|nlziet|prime video|youtube\w*|playstation|sony interactive|nintendo|xbox|steam\w*)\b/, /streaming|gam(?:en|ing|es)/, 0, 0, 'vast|Streaming en gamen|streaming|Streaming en gamen'],
+  [/\b(basic-?fit|fit ?for ?free|sportcity|sportschool|sportvereniging|fitness\w*|voetbalvereniging|tennisvereniging|hockeyclub|zwembad)\b/, /sport|fitness/, 0, 0, 'vast|Sport|sport|Sport'],
+  [/\b(kinderopvang\w*|kinderdagverblijf|gastouder\w*)\b/, /opvang/, 0, 0, 'vast|Kinderopvang|kind|Kinderen'], [/\b(ouderraad|oudervereniging|basisschool)\b/, /school/, 0, 0, 'vast|School|kind|Kinderen'],
+  [/\b(bol\.com|bol|coolblue|amazon\w*|mediamarkt|media markt|temu|shein|aliexpress|action|hema|blokker|xenos|flying tiger|decathlon|intertoys|bruna)\b/, /winkel|spullen|huishoud|shoppen/, 1, 0, 'flexibel|Winkels en spullen||Dagelijks'],
+  [/\b(gamma|praxis|karwei|hornbach|ikea|kwantum|leen bakker|intratuin)\b/, /klus|inrichting|in en om het huis|tuin/, 1, 0, 'flexibel|Klus en inrichting||Dagelijks'],
+  [/\b(booking\.com|booking|airbnb|expedia|transavia|klm|ryanair|easyjet|corendon|tui|sunweb|d-reizen|landal|center parcs|roompot|camping|hostel|hotel\w*|vakantiepark)\b/, /vakantie|\breis|reizen/, 0, 0, 'doelen|Vakantie||'],
+  [/\b(bioscoop|pathe|pathé|vue cinema\w*|kinepolis|theater|schouwburg|museum\w*|efteling|dierentuin|diergaarde|artis|blijdorp|ticketmaster|ticketswap|eventim|pretpark|bowling|escaperoom)\b/, /uitje|uitstap|vermaak|ontspanning/, 1, 0, 'flexibel|Uitjes||Dagelijks'],
+  [/\b(dierenarts\w*|dierenkliniek|pets place|zooplus|jumper|welkoop|dierenwinkel)\b/, /huisdier|dieren|\bhond\b|\bkat\b/, 1, 0, 'flexibel|Huisdieren||Dagelijks'],
+  [/\b(geldautomaat|geldmaat|geldopname)\b/, /contant|geldopname|pinnen/, 1, 0, 'flexibel|Contant geld||Dagelijks'],
+  [/\b(oranjepakket|betaalpakket|basispakket|bankkosten)\b/, /\bbank/, 0, 0, 'vast|Bankkosten|overig|Overig'],
 ];
-const BIJ = [[/\b(belastingdienst|dienst toeslagen)\b/, /teruggaa?[fv]|toeslag|belasting/], [/\b(svb|sociale verzekeringsbank)\b/, /kinderbijslag|\baow\b/], [/\b(duo|dienst uitvoering onderwijs)\b/, /studie|\bduo\b/]];
+const BIJ = [[/\b(belastingdienst|dienst toeslagen)\b/, /teruggaa?[fv]|toeslag|belasting/, 0, 0, 'inkomen|Teruggaaf|inkom|Inkomsten'], [/\b(svb|sociale verzekeringsbank)\b/, /kinderbijslag|\baow\b/, 0, 0, 'inkomen|Kinderbijslag|inkom|Inkomsten'], [/\b(duo|dienst uitvoering onderwijs)\b/, /studie|\bduo\b/, 0, 0, 'inkomen|Studiefinanciering|inkom|Inkomsten']];
 // Woorden die te algemeen zijn om een post aan een naam te koppelen.
 const GEWOON = new Set('salaris loon inkomen inkomsten overig overige diversen kosten vaste lasten flexibel verzekering verzekeringen abonnement abonnementen auto huis kinderen wonen contributie premie betaling maand geld bank voor naar andere nederland school water huur sport stichting'.split(' '));
 const woorden = s => plat(s).split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
@@ -956,7 +962,7 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
   // Hoe jij eerder een naam met dezelfde eerste twee woorden indeelde, geldt alleen als dat steeds dezelfde post was.
   const geleerd = new Map(), begin = n => { const s = woorden(n); return s.length > 1 ? s.slice(0, 2).join(' ') : ''; };
   for (const p of ing.partijen) if (posten.some(q => q.id === p.doel) && begin(p.naam)) { const b = begin(p.naam); geleerd.set(b, geleerd.has(b) && geleerd.get(b) !== p.doel ? null : p.doel); }
-  const paren = [];
+  const paren = [], mist = uit.mist = new Map(), ontbreekt = (naar, id) => { if (!mist.has(naar)) mist.set(naar, []); mist.get(naar).push(id); };
   for (const { partij: p, c } of w.indelen) {
     const tw = twijfelOver(p); if (geweigerd.has(p.id) || tw === 'sparen' || tw === 'creditcard' || !c) continue;
     const ps = c > 0 ? ink : uitg, naam = plat(p.naam), ws = new Set(woorden(p.naam)), m = maandBedragen(per.get(p.id)), midden = Math.abs(m[m.length >> 1]);
@@ -964,18 +970,19 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
     const tikkie = TIKKIE.test(p.naam), apart = soortVan(p), tip = p.tip && ps.find(q => q.n === p.tip); if (tip) { zet(tip, 'staat in de omschrijving'); continue; }
     // Een post voor huur of hypotheek past alleen bij zo'n betaling. Staat er een naam bij, zoals "Huur Fien", dan moet die ook kloppen.
     const past = q => { const k = Object.keys(APART).find(k => APART[k].post.test(q.n)); return !k || (apart === k && (k === 'hypotheek' || woorden(q.n).every(s => APART[k].post.test(s) || GEWOON.has(s) || ws.has(s)))); };
-    if (apart) { const q = ps.filter(q => APART[apart].post.test(q.n) && past(q)); if (q.length) { zet(dichtst(q, midden), apart); continue; } }
+    if (apart) { const q = ps.filter(q => APART[apart].post.test(q.n) && past(q)); if (q.length) { zet(dichtst(q, midden), apart); continue; } if (apart === 'hypotheek' && c < 0) ontbreekt('vast|Hypotheek|wonen|Wonen', p.id); }
     const zelfde = !apart && !tikkie && geleerd.get(begin(p.naam)); if (zelfde && ps.some(q => q.id === zelfde)) { zet(zelfde, 'zoals een eerdere naam'); continue; }
     const opNaam = apart ? [] : ps.filter(q => past(q) && !(/energie|stroom/.test(q.n) && TANKEN.test(naam)) && ((q.n.length > 1 && !GEWOON.has(q.n) && (' ' + [...ws].join(' ') + ' ').includes(' ' + woorden(q.n).join(' ') + ' ')) || (!tikkie && woorden(q.n).some(s => s.length > 3 && !GEWOON.has(s) && ws.has(s)))));
     if (opNaam.length) { zet(dichtst(opNaam, midden), 'zelfde naam als de post'); continue; }
     if (tikkie) continue;
     const soort = !apart && (c > 0 ? BIJ : SOORTEN).find(([wie]) => wie.test(naam));
-    if (soort) { let q = ps.filter(q => past(q) && soort[1].test(q.n)); if (!q.length && !soort[3]) q = ps.filter(q => past(q) && soort[1].test(q.g) && (q.alleen || Math.abs(q.c - midden) <= q.c * .1)); if (!q.length && soort[2] && flex.length === 1) q = flex; if (q.length) { zet(dichtst(q, midden), 'bekende naam'); continue; } }
+    if (soort) { let q = ps.filter(q => past(q) && soort[1].test(q.n)); if (!q.length && !soort[3]) q = ps.filter(q => past(q) && soort[1].test(q.g) && (q.alleen || Math.abs(q.c - midden) <= q.c * .1)); if (!q.length && soort[2] && flex.length === 1) q = flex; if (q.length) { zet(dichtst(q, midden), 'bekende naam'); continue; } ontbreekt(soort[4], p.id); }
     // Komt bijna elke maand terug met ongeveer het begrote bedrag.
     if (m.length >= 3 && m.length >= alle * .6) for (const q of ps) if (q.c && (past(q) || !apart && !woorden(q.n).some(s => !GEWOON.has(s) && !APART.huur.post.test(s))) && (q.type === 'inkomen' || q.type === 'vast')) { const af = Math.abs(q.c - midden) / q.c; if (af <= (c > 0 ? .15 : .01)) paren.push([af, p.id, q.id]); }
   }
   const bezet = new Set([...uit.values()].map(v => v.post)); for (const p of ing.partijen) if (p.doel) bezet.add(p.doel);
   for (const [, id, post] of paren.sort((a, b) => a[0] - b[0])) if (!uit.has(id) && !bezet.has(post)) { bezet.add(post); uit.set(id, { id, post, reden: 'bedrag lijkt op je begroting' }); }
+  for (const [k, ids] of mist) { const l = ids.filter(id => !uit.has(id)); l.length ? mist.set(k, l) : mist.delete(k); }
   return uit;
 }
 let stap = null; // laatste keer dat er veel tegelijk is gekoppeld, om terug te draaien
@@ -985,11 +992,25 @@ function koppelVeel(lijst) { // [[partij, post], ...]
   if (!n || !bewaarIng(b)) return;
   stap = { voor, na: ing, n };
 }
+const doelGroep = (type, woord) => type === 'doelen' ? data.doelen : (woord && ['vast', 'flexibel'].includes(type) && [...data[type], ...data[type === 'vast' ? 'flexibel' : 'vast']].find(g => plat(g.naam).includes(woord))) || (woord && data[type].find(g => plat(g.naam).includes(woord))) || (type !== 'vast' && data[type].length === 1 && data[type][0]) || null;
+function maakPosten(lijst) { // [[type|naam|woord|groep, [partij, ...]], ...]: maakt de posten met bedrag 0 en koppelt de namen
+  const voor = JSON.stringify(data), koppels = [];
+  for (const [k, ids] of lijst) {
+    const [type, naam, woord, nieuweGroep] = k.split('|'), post = { id: nieuwId(), naam, centen: 0, ...(type === 'doelen' ? { jaar: 0 } : {}) };
+    let g = doelGroep(type, woord) || data[type].find(g => plat(g.naam) === plat(nieuweGroep));
+    if (!g) { g = { id: nieuwId(), naam: nieuweGroep, posten: [] }; data[type].push(g); }
+    g.posten.push(post); koppels.push(...ids.map(id => [id, post.id]));
+  }
+  bewaar(); const na = JSON.stringify(data), eerst = ing;
+  if (localStorage.getItem(SLEUTEL) === na) koppelVeel(koppels);
+  if (ing === eerst) { data = JSON.parse(voor); return bewaar(); } // niet gelukt: alles blijft zoals het was
+  stap = { ...stap, data: voor, dataNa: na, posten: lijst.length };
+}
 const perMaandTekst = c => `${euro(Math.abs(c))} per maand`;
 function indelenVenster(max = 30) {
   const w = werkelijk(), { indelen } = w, plek = venster.open ? venster.scrollTop : 0, opnieuw = () => indelenVenster(max);
   const maanden = new Set(ing.tx.map(x => x.d.slice(0, 7))).size || 1, pm = c => Math.round(c / maanden), vs = voorstellen(w), bij = new Map(indelen.map(i => [i.partij.id, i]));
-  const terug = stap && stap.na === ing ? el('div', { className: 'blok indelen' }, el('b', { role: 'status' }, `${keer(stap.n, 'naam is', 'namen zijn')} ingedeeld.`), knop('Ongedaan maken', () => { if (bewaarIng(stap.voor)) stap = null; opnieuw(); })) : null;
+  const terug = stap && stap.na === ing && (!stap.data || stap.dataNa === JSON.stringify(data)) ? el('div', { className: 'blok indelen' }, el('b', { role: 'status' }, `${stap.posten ? keer(stap.posten, 'post', 'posten') + ' gemaakt en ' : ''}${keer(stap.n, 'naam', 'namen')} ingedeeld.`), knop('Ongedaan maken', () => { const s = stap; if (bewaarIng(s.voor)) { if (s.data) { data = JSON.parse(s.data); bewaar(); } stap = null; } opnieuw(); })) : null;
   const perPost = new Map(); for (const v of vs.values()) { if (!perPost.has(v.post)) perPost.set(v.post, []); perPost.get(v.post).push(v); }
   const uitgevinkt = new Set(), neem = vsn => { for (const id of uitgevinkt) if (vsn.some(v => v.id === id)) geweigerd.add(id); koppelVeel(vsn.filter(v => !uitgevinkt.has(v.id)).map(v => [v.id, v.post])); indelenVenster(max); venster.scrollTop = 0; };
   const alles = knop('', () => neem([...vs.values()]), 'hoofd'), telAlles = () => { const n = vs.size - uitgevinkt.size; alles.textContent = `Alles overnemen (${getal(n)})`; alles.disabled = !n; }; telAlles();
@@ -1000,6 +1021,16 @@ function indelenVenster(max = 30) {
         return el('label', { className: 'vink' }, vink, el('span', {}, i.partij.naam, el('small', { className: 'zacht' }, `${afBij(i.c)} in ${keer(i.n, 'keer', 'keer')}, ${v.reden}`))); }),
       el('div', { className: 'duo' }, knop('Alleen deze overnemen', () => neem(l))));
   });
+  // Bekende soorten waarvoor nog geen post bestaat.
+  const nietMee = new Set(), klaar = () => { indelenVenster(max); venster.scrollTop = 0; }, mist = [...vs.mist].map(([k, ids]) => [k, ids, ids.reduce((s, id) => s + bij.get(id).c, 0)]).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+  const mee = l => { const uit = l.map(([k, ids]) => [k, ids.filter(id => !nietMee.has(id))]).filter(x => x[1].length); if (!uit.length) return; for (const [, ids] of l) for (const id of ids) if (nietMee.has(id)) geweigerd.add(id); maakPosten(uit); klaar(); };
+  const mistBlokken = mist.map(([k, ids, som]) => {
+    const [type, naam, woord, nieuweGroep] = k.split('|'), g = doelGroep(type, woord) || data[type].find?.(g => plat(g.naam) === plat(nieuweGroep)), titel = type === 'doelen' ? '' : (TYPES.find(([t]) => g ? data[t].includes(g) : t === type) || [])[1];
+    return el('div', { className: 'blok', 'data-mist': naam }, el('details', {}, el('summary', {}, el('b', {}, naam), el('span', { className: 'zacht' }, `${keer(ids.length, 'naam', 'namen')}, ${perMaandTekst(pm(som))}`), el('span', { className: 'zacht' }, type === 'doelen' ? 'Komt bij: Van spaargeld betaald' : `Komt bij: ${titel}, ${g ? g.naam : nieuweGroep + ' (nieuwe groep)'}`)),
+      ...ids.map(id => { const i = bij.get(id), vink = el('input', { type: 'checkbox', checked: true }); vink.onchange = () => { vink.checked ? nietMee.delete(id) : nietMee.add(id); };
+        return el('label', { className: 'vink' }, vink, el('span', {}, i.partij.naam, el('small', { className: 'zacht' }, `${afBij(i.c)} in ${keer(i.n, 'keer', 'keer')}`))); })),
+      el('div', { className: 'duo' }, knop('Post maken', () => mee([[k, ids]]), '', { 'aria-label': `Post ${naam} maken` })));
+  });
   // Kleine uitgaven zonder voorstel in één keer naar een post.
   const rest = indelen.filter(i => !vs.has(i.partij.id)), klein = rest.filter(i => i.c < 0 && !['sparen', 'creditcard'].includes(twijfelOver(i.partij)));
   const grens = el('select', {}, ...[1000, 2500, 5000, 10000].map(c => el('option', { value: c }, `Tot en met ${euro(c)} per maand`))), waar = kiesDoel('', 'Kies een post', 'Post voor kleine uitgaven'), okKlein = knop('', () => { koppelVeel(kleine().map(i => [i.partij.id, waar.value])); indelenVenster(max); venster.scrollTop = 0; }, 'hoofd');
@@ -1009,8 +1040,9 @@ function indelenVenster(max = 30) {
   toonVenster('Nog indelen', !indelen.length ? [terug, el('p', {}, 'Alles is ingedeeld.')].filter(Boolean) : [terug,
     el('p', { className: 'zacht' }, `Nog ${keer(indelen.length, 'naam', 'namen')}. Je kiest één keer, daarna onthoudt de app het. Mist er een post? Voeg die eerst toe aan je begroting.`),
     vs.size ? el('div', { className: 'kop' }, el('h3', {}, 'Voorstellen'), el('p', { className: 'zacht' }, 'Tik op een post om de namen te zien. Klopt er een niet, haal dan het vinkje weg.'), el('div', { className: 'duo' }, alles)) : null, ...blokken,
+    mist.length ? el('div', { className: 'kop' }, el('h3', {}, 'Posten die je nog mist'), el('p', { className: 'zacht' }, 'De app herkent deze namen, maar je hebt er nog geen post voor. Een nieuwe post begint op € 0,00 in je begroting. De naam en het bedrag kun je daar later wijzigen.'), mist.length > 1 ? el('div', { className: 'duo' }, knop(`Alle ${mist.length} posten maken`, () => mee(mist), 'hoofd')) : null) : null, ...mistBlokken,
     klein.length > 4 ? el('div', { className: 'blok', 'data-klein': '' }, el('h3', {}, 'Kleine uitgaven in één keer'), el('p', { className: 'zacht' }, 'Voor winkels en pinbetalingen waar je niet elke naam apart wilt indelen.'), el('label', {}, 'Welke uitgaven', grens), el('label', {}, 'Koppelen aan', waar), somKlein, el('div', { className: 'duo' }, okKlein)) : null,
-    rest.length ? el('div', { className: 'kop' }, el('h3', {}, vs.size || klein.length > 4 ? 'Zelf indelen, grootste eerst' : 'Zelf indelen')) : null,
+    rest.length ? el('div', { className: 'kop' }, el('h3', {}, vs.size || mist.length || klein.length > 4 ? 'Zelf indelen, grootste eerst' : 'Zelf indelen')) : null,
     ...rest.slice(0, max).map(({ partij: p, n, c }) => {
       const tw = twijfelOver(p), vraag = tw === 'sparen' || tw === 'creditcard';
       const info = [el('h3', {}, !vraag ? p.naam : tw === 'sparen' ? 'Is dit sparen?' : 'Is dit een aflossing van je creditcard?'), el('p', { className: 'zacht' }, `${vraag ? p.naam + ': ' : ''}${n} keer, samen ${afBij(c)}`)], bekijk = knop('Bekijken', () => partijVenster(p.id, opnieuw), '', { 'aria-label': 'Bekijk transacties van ' + p.naam });
@@ -1184,7 +1216,7 @@ function tekenWerkelijk() {
   const w = werkelijk(), LEEG = '–' /* nog niets gekoppeld */, kort = c => c === null || c === LEEG ? '–' : euro(c), bedr = kort, gemSom = ids => w.indelen.length && !ids.some(id => w.som.has(id)) ? LEEG : w.vol.length ? ids.reduce((s, id) => s + w.gem(id), 0) : null, ids = g => g.posten.map(p => p.id);
   const paren = rs => el('span', { className: 'drie' }, ...rs.map(([a, b, s = '']) => el('span', {}, el('span', { className: 'zacht' }, a), el('span', { className: 'bedrag ' + s }, b))));
   const eind = ing.periodes.reduce((a, p) => p[2] > a ? p[2] : a, ''), gaten = w.vol.length && w.vol.some((m, i) => i && maandErna(w.vol[i - 1]) !== m);
-  const raad = w.indelen.length ? voorstellen(w).size : 0;
+  const vs = w.indelen.length ? voorstellen(w) : null, raad = vs ? vs.size + [...vs.mist.values()].reduce((s, l) => s + l.length, 0) : 0;
   const doelen = data.doelen.posten, dub = dubbeleAankopen(w).size, open_ = w.kaart.filter(k => k.open).length;
   // Extra regels die bij Flexibele lasten meetellen, maar geen post in de begroting zijn.
   const tekorten = doelen.filter(p => w.som.has(TEKORT + p.id)), extra = [...(w.som.has(RENTE) ? [RENTE] : []), ...(w.kaart.length ? [KAARTREST] : []), ...tekorten.map(p => TEKORT + p.id)];
