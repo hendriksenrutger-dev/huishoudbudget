@@ -103,6 +103,14 @@ let ok = 0, mis = 0;
     assert.strictEqual(t, 'Voorbeeldwinkel€ 400,00');
     await p.click('[data-lijst=Uitgaven] .rij'); assert.match((await p.textContent('table')).replace(/\u00a0/g, ' '), /maart 2025€ 1\.000,00/);
   });
+  await test('nieuwste maand telt mee vanaf de 20e, of als ik dat kies', async () => {
+    const R = [rij('20250110', 'Verzinzaak', 'Af', '100,00'), rij('20250210', 'Verzinzaak', 'Af', '50,00')], zaak = async tot => { const p = await pagina(); await laad(p, csv(R), '2025-01-01', tot); await koppel(p, 'Verzinzaak', 'Voorbeeldwinkel'); return p; };
+    let p = await zaak('2025-02-20'); assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 7500); assert.match(await p.textContent('#werkelijk'), /Gemiddelde van 2 maanden.*Februari 2025 is nog niet compleet, maar telt al mee/);
+    p = await zaak('2025-02-19'); assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 10000); await p.click('text=Februari 2025 ook laten meetellen'); await p.reload(); assert.strictEqual(await gem(p, 'Voorbeeldwinkel'), 7500); assert.strictEqual(await p.locator('text=ook laten meetellen').count(), 0);
+    const b = await p.evaluate(() => naarJson(data, ing)); assert.strictEqual(await p.evaluate(j => { const d = controleer(j); return naarJson(d, controleerIng(JSON.parse(j), d)); }, b), b);
+    await laad(p, csv([rij('20250111', 'Verzinzaak', 'Af', '10,00', { rek: REK2 })]), '2025-01-01', '2025-01-31'); assert.deepStrictEqual(await p.evaluate(() => werkelijk().vol), ['2025-01', '2025-02']); // zelf gekozen blijft, ook als een andere rekening minder ver loopt
+    p = await zaak('2025-02-25'); await laad(p, csv([rij('20250111', 'Verzinzaak', 'Af', '10,00', { rek: REK2 })]), '2025-01-01', '2025-01-31'); assert.deepStrictEqual(await p.evaluate(() => werkelijk().vol), ['2025-01']);
+  });
   await test('sparen telt apart, opname gaat eraf, twijfel vraagt de app', async () => {
     const p = await vol(); assert.strictEqual(await gem(p, '~sparen'), 3500); // (100 - 30) / 2
     await p.click('text=/^Nakijken$/'); while (!/verwijst naar sparen/.test(await p.textContent('[data-vraag]'))) await p.click('text=Overslaan'); assert.match(await p.textContent('[data-vraag]'), /Verzonnen Persoon.*in 1 keer/);
