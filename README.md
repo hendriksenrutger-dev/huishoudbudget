@@ -22,6 +22,7 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 - Een back-up met transacties heeft naast `secties` een onderdeel `ing`.
 - Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt.
 
+- Betalingen met huur of hypotheek in de omschrijving staan los van andere betalingen aan dezelfde naam. Omdat omschrijvingen niet worden bewaard, gebeurt dat bij oudere transacties pas als je hetzelfde bestand opnieuw importeert.
 - De app stelt bij onbekende namen een post voor, op basis van je postnamen, eerdere keuzes, een vaste lijst bekende bedrijven (`SOORTEN` in `index.html`) en bedragen die op je begroting lijken. Niets wordt gekoppeld zonder dat je het goedkeurt.
 
 ## Creditcard en spaargeld

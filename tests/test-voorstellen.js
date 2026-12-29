@@ -52,6 +52,26 @@ let ok = 0, mis = 0;
       const b = structuredClone(ing); b.partijen.push({ id: 'a1', naam: 'QZ Groep', sleutel: '|a1', doel: null, twijfel: false }); b.tx.push({ d: '2025-04-02', c: -1500, p: 'a1', r: b.tx[0].r, h: 'zz' }); ing = b;
       const v = voorstellen(werkelijk()), n = x => naamVan(v.get(ing.partijen.find(q => q.naam === x).id)?.post); return [n('QZ Groep'), n('Buurt Supermarkt')]; }), ['QZ', 'Alles']);
   });
+  // Verzonnen: een bank waar ook de hypotheek loopt, en een familielid dat huur betaalt en tikkies stuurt.
+  const B2 = { versie: 1, secties: [{ type: 'inkomen', groepen: [{ naam: 'Loon', posten: [post('Fien huur', 200)] }] }, { type: 'vast', groepen: [{ naam: 'Wonen', posten: [post('Hypotheek', 900), post('Fantasiebank', 5), post('Huur', 50)] }] }] };
+  const r2 = (d, n, ab, b, med = '', tegen = 'NL00TEST0000000060') => [d, n, 'NL00TEST0000000001', tegen, 'XX', ab, b, 'Verzonnen', med];
+  const CSV2 = [kop, r2('20250103', 'Fantasiebank NV', 'Af', '900,00', 'Hypotheek 12 termijn januari'), r2('20250104', 'Fantasiebank NV', 'Af', '5,00', 'Kosten pakket'), r2('20250105', 'Fien Verzonnen', 'Bij', '200,00', 'huur januari'), r2('20250106', 'Fien Verzonnen', 'Bij', '12,00', 'pizza'),
+    r2('20250107', 'Tikkie Fien Verzonnen', 'Bij', '9,00', 'Tikkie huur fiets'), r2('20250108', 'Tikkie Fien Verzonnen', 'Bij', '8,00', 'etentje'), r2('20250109', 'Verzonnen Beheer', 'Af', '50,00', 'Huur berging')].map(r => r.map(c => `"${c}"`).join(';')).join('\n');
+  const laad2 = async p => { await p.click('#menu'); await p.click('dialog >> text=ING-bestand importeren'); await p.setInputFiles('#csv', { name: 'v.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV2) }); await p.fill('#van', '2025-01-01'); await p.fill('#tot', '2025-01-31'); await p.locator('dialog .rijknop .hoofd').click(); await p.waitForSelector('dialog', { state: 'hidden' }); };
+  const nieuw2 = async () => { const p = await vol(); await p.evaluate(j => { data = controleer(j); bewaar(); bewaarIng({ ...structuredClone(ing), partijen: [], tx: [], periodes: [], keuzes: {} }); }, JSON.stringify(B2)); return p; };
+  const APART2 = { 'Fantasiebank NV, hypotheek': 'Hypotheek', 'Fantasiebank NV': 'Fantasiebank', 'Fien Verzonnen, huur': 'Fien huur', 'Verzonnen Beheer, huur': 'Huur' };
+  await test('hypotheek en huur staan apart; een tikkie of andere betaling van dezelfde persoon is geen huur', async () => {
+    const p = await nieuw2(); await laad2(p); assert.deepStrictEqual(await raad(p), APART2);
+    const b = await p.evaluate(() => naarJson(data, ing)); assert.ok(!/termijn|pizza|berging/.test(b)); assert.strictEqual(await p.evaluate(j => { const d = controleer(j); return naarJson(d, controleerIng(JSON.parse(j), d)); }, b), b);
+  });
+  await test('eerder verkeerd gekoppeld: opnieuw importeren zet hypotheek en huur apart, zonder dubbele', async () => {
+    const p = await nieuw2(); await laad2(p); await p.evaluate(() => { const b = structuredClone(ing), id = n => alleGroepen().flatMap(g => g.groep.posten).find(q => q.naam === n).id; // zoals versie 1.4.0 het bewaarde
+      for (const q of b.partijen.filter(q => q.tip || !q.sleutel.startsWith('|'))) { const n = q.sleutel.split('|')[1]; let o = b.partijen.find(z => z.sleutel === '|' + n); if (!o) { q.sleutel = '|' + n; q.naam = q.naam.split(',')[0]; delete q.tip; o = q; } else { for (const x of b.tx) if (x.p === q.id) x.p = o.id; b.partijen.splice(b.partijen.indexOf(q), 1); } }
+      for (const q of b.partijen) q.doel = /bank/.test(q.sleutel) ? id('Fantasiebank') : /fien/.test(q.sleutel) ? id('Fien huur') : id('Huur'); bewaarIng(b); });
+    const stand = () => p.evaluate(() => { const w = werkelijk(), g = n => w.gem(alleGroepen().flatMap(x => x.groep.posten).find(x => x.naam === n).id); return [ing.tx.length, g('Fantasiebank'), g('Fien huur'), g('Huur'), w.indelen.map(i => i.partij.naam).join()]; });
+    assert.deepStrictEqual(await stand(), [7, 90500, 22900, 5000, '']); await laad2(p); assert.match(await p.textContent('body'), /3 eerdere betalingen staan nu apart/);
+    assert.deepStrictEqual(await stand(), [7, 500, 22900, 5000, 'Fantasiebank NV, hypotheek']); assert.deepStrictEqual(await raad(p), { 'Fantasiebank NV, hypotheek': 'Hypotheek' });
+  });
   await test('scherm: 44 px en niets buiten beeld', async () => {
     await Promise.all([320, 390, 1180].map(async (width, n) => {
       const p = await vol({ viewport: { width, height: 844 }, colorScheme: n % 2 ? 'light' : 'dark' }); const foto = f => process.env.FOTO && p.screenshot({ path: `${process.env.FOTO}/v-${width}-${f}.png` });

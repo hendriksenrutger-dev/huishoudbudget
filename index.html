@@ -135,7 +135,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.4.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.4.1'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -614,6 +614,13 @@ const SPAARBOEKING = /^(?:(?:naar|van)\s+)?(?:ing\s+)?(?:(?:oranje|bonus|profijt
 const KAART = /credit\s?card|international card services|\bICS\b/i, AFLOSSING = /aflos|incasso|afrekening/i;
 // Wat de app wil vragen bij een tegenpartij zonder koppeling. 'nee' betekent: al beantwoord.
 const twijfelOver = p => p.twijfel === true ? 'sparen' : p.twijfel || (KAART.test(p.naam) ? 'creditcard' : false);
+// Huur en hypotheek staan los van andere betalingen aan dezelfde naam. Een tikkie blijft altijd een tikkie.
+// in: woord in de omschrijving of naam, post: hoe een passende post heet.
+const APART = { hypotheek: { in: /hypothe[ec]k|leningdeel|woninglening/i, post: /hypothe/ }, huur: { in: /\b(?:kamer|kale )?huur\b/i, post: /huur/ } };
+const TIKKIE = /\btikkie\b/i;
+const soortVan = p => APART[p.sleutel.split('|')[0]] ? p.sleutel.split('|')[0] : TIKKIE.test(p.naam) ? '' : Object.keys(APART).find(k => APART[k].in.test(p.naam)) || '';
+// Een post als "Huur Fien": zoekt bij het importeren of alle woorden van de postnaam in de naam of omschrijving staan. Alleen die postnaam wordt bewaard.
+const postInTekst = tekst => { const ws = new Set(woorden(tekst)); return alleGroepen().flatMap(({ groep }) => groep.posten.map(p => plat(p.naam))).filter(n => { const s = woorden(n); return s.length > 1 && s.every(x => ws.has(x)); }).sort((a, b) => b.length - a.length)[0]; };
 function tegenpartij(r, eigen) {
   let naam = r.naam.replace(/\b[A-Z]{2}\d{2}\s?[A-Z]{4}[\s\d]{7,}\d\b/gi, ' ').replace(/\d{8,}/g, ' ').replace(/^(?:bck|ccv|sumup|zettle_?)\s*\*\s*/i, '').replace(/\s+/g, ' ').trim();
   const iban = isIban(r.tegen);
@@ -627,7 +634,12 @@ function tegenpartij(r, eigen) {
   else if (KAART.test(r.naam) || (KAART.test(r.med) && AFLOSSING.test(alles))) [soort, doel] = ['creditcard', CREDITCARD];
   else if (KAART.test(r.med)) soort = 'twijfelkaart';
   else if (/spar(?:en|ing)|spaar|deposito/i.test(alles)) soort = 'twijfel';
-  return { naam, sleutel: soort + '|' + plat(naam), doel, twijfel: soort === 'twijfel' ? 'sparen' : soort === 'twijfelkaart' ? 'creditcard' : false };
+  const kaal = plat(naam);
+  if (!soort && !TIKKIE.test(alles)) {
+    const k = Object.keys(APART).find(k => APART[k].in.test(alles));
+    if (k && !APART[k].in.test(naam)) { const tip = postInTekst(alles); return { naam: `${naam.slice(0, MAX_NAAM - 12)}, ${k}`, sleutel: k + '|' + kaal, doel: null, twijfel: false, ...(tip ? { tip } : {}) }; }
+  }
+  return { naam, sleutel: soort + '|' + kaal, doel, twijfel: soort === 'twijfel' ? 'sparen' : soort === 'twijfelkaart' ? 'creditcard' : false };
 }
 // Vergelijkt het bestand met wat er al is. Verandert nog niets.
 function vergelijk(rijen, b) {
@@ -651,7 +663,7 @@ function vergelijk(rijen, b) {
     if (n >= m) continue;
     if (k && k[0] === m) { it.totaal = Math.max(n, k[1]); continue; }
     if (m > 1) { it.minder = Math.max(n, 1); it.zelfdeSaldo = !!rs[0].saldo && new Set(rs.map(r => r.saldo)).size < m; vragen.push(it); continue; }
-    const s = gelijkenis(rs[0].r, rs[0].d, rs[0].c, plat(rs[0].partij.naam));
+    const s = gelijkenis(rs[0].r, rs[0].d, rs[0].c, rs[0].partij.sleutel.split('|').slice(1).join('|'));
     if (lijkt.get(s)) { lijkt.set(s, lijkt.get(s) - 1); it.minder = 0; it.lijkt = true; vragen.push(it); }
   }
   return { items: uit, vragen, rijen };
@@ -667,22 +679,30 @@ function voegPeriode(lijst, r, van, tot) {
 }
 function verwerk(v, b, van, tot) { // geeft een nieuwe versie van de ING-gegevens terug
   const u = structuredClone(b), bij = new Map(u.partijen.map(p => [p.sleutel, p]));
+  // Hing de naam al aan een post die bij huur of hypotheek past, dan geldt dat ook voor het aparte deel.
+  const namen = new Map(alleGroepen().flatMap(({ groep }) => groep.posten.map(p => [p.id, plat(p.naam)])));
+  const nieuw = q => {
+    const p = { id: 'p' + (++u.n), ...q }, k = q.sleutel.split('|')[0], oud = APART[k] && bij.get(q.sleutel.slice(k.length));
+    if (oud && APART[k].post.test(namen.get(oud.doel) || '')) p.doel = oud.doel;
+    u.partijen.push(p); bij.set(p.sleutel, p); return p;
+  };
   for (const it of v.items) {
     for (const r of it.rs.slice(0, it.totaal - it.n)) {
       let p = bij.get(r.partij.sleutel);
       // Heb je deze creditcardpartij in een oudere versie zelf gekoppeld, dan blijft die keuze gelden.
       if (!p && [CREDITCARD, RENTE].includes(r.partij.doel)) { const oud = bij.get('|' + plat(r.partij.naam)); if (oud?.doel) p = oud; }
-      if (!p) { p = { id: 'p' + (++u.n), ...r.partij }; u.partijen.push(p); bij.set(p.sleutel, p); }
+      if (!p) p = nieuw(r.partij);
       u.tx.push({ d: r.d, c: r.c, p: p.id, r: r.r, h: r.h, ...(isIban(r.tegen) ? { t: tegenCode(r.tegen, b.zout) } : {}) });
     }
     if (it.totaal < it.m) u.keuzes[it.h] = [it.m, it.totaal];
   }
   // Overboekingen die al in de app stonden naar een rekening die nu pas bekend is, tellen voortaan als eigen rekening.
   const eigen = new Set([...new Set(v.rijen.map(x => x.rek))].map(nr => tegenCode(nr, b.zout))), uitBestand = new Map(v.rijen.map(x => [x.h, x])), opId = new Map(u.partijen.map(p => [p.id, p]));
-  v.omgezet = 0;
+  v.omgezet = 0; v.apart = 0;
   for (const x of u.tx) {
     const rij = uitBestand.get(x.h), oud = opId.get(x.p);
     if (rij && !x.t && isIban(rij.tegen)) x.t = tegenCode(rij.tegen, b.zout); // geïmporteerd voor versie 1.3
+    if (oud.sleutel.startsWith('|') && APART[rij?.partij.sleutel.split('|')[0]]) { x.p = (bij.get(rij.partij.sleutel) || nieuw(rij.partij)).id; v.apart++; continue; } // geïmporteerd voor versie 1.4.1
     if (oud.sleutel.startsWith('eigen|') || !(eigen.has(x.t) || rij?.partij.doel === EIGEN)) continue;
     const sleutel = 'eigen|' + oud.sleutel.split('|').slice(1).join('|');
     let p = bij.get(sleutel);
@@ -767,7 +787,7 @@ function controleerIng(j, d) {
   if (!x || typeof x !== 'object' || !tekst(x.zout) || ![x.partijen, x.transacties, x.periodes, x.keuzes].every(Array.isArray)) nee();
   const doel = r => { if (r == null) return null; if (SPECIAAL.has(r)) return r; const p = Array.isArray(r) && alleGroepen(d).find(g => g.type === r[0] && g.i === r[1])?.groep.posten[r[2]]; return p ? p.id : nee(); };
   const u = { ...leegIng(), zout: x.zout, n: x.partijen.length };
-  u.partijen = x.partijen.map((p, i) => p && tekst(p.naam) && tekst(p.sleutel) ? { id: 'p' + (i + 1), naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel === true ? 'sparen' : ['sparen', 'creditcard', 'nee'].includes(p.twijfel) ? p.twijfel : false } : nee());
+  u.partijen = x.partijen.map((p, i) => p && tekst(p.naam) && tekst(p.sleutel) ? { id: 'p' + (i + 1), naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel === true ? 'sparen' : ['sparen', 'creditcard', 'nee'].includes(p.twijfel) ? p.twijfel : false, ...(tekst(p.tip) ? { tip: p.tip } : {}) } : nee());
   u.tx = x.transacties.map(t => {
     if (!Array.isArray(t) || !dag(t[0]) || !Number.isSafeInteger(t[1]) || !u.partijen[t[2]] || !tekst(t[3]) || !tekst(t[4])) nee();
     const o = doel(t[5]), e = t[6] || {}, geheel = Number.isSafeInteger, uit = { d: t[0], c: t[1], p: u.partijen[t[2]].id, r: t[3], h: t[4], ...(o ? { o } : {}) };
@@ -786,7 +806,7 @@ function ingNaarBackup(d, b) {
   const plek = new Map(alleGroepen(d).flatMap(({ type, groep, i }) => groep.posten.map((p, k) => [p.id, [type, i, k]]))), nr = new Map(b.partijen.map((p, i) => [p.id, i]));
   const doel = x => SPECIAAL.has(x) ? x : plek.get(x) || null;
   const extra = x => { const e = {}; if (x.v) e.v = x.v.map(([p, c]) => [doel(p), c]); if (x.a) e.a = x.a.map(k => ({ ...k, p: doel(k.p) })); const s = x.s === GEEN ? GEEN : doel(x.s); if (s) e.s = s; if (x.j) e.j = x.j; if (x.t) e.t = x.t; return Object.keys(e).length ? e : null; };
-  return { zout: b.zout, partijen: b.partijen.map(p => ({ naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel || false })),
+  return { zout: b.zout, partijen: b.partijen.map(p => ({ naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel || false, ...(p.tip ? { tip: p.tip } : {}) })),
     transacties: b.tx.map(x => [x.d, x.c, nr.get(x.p), x.r, x.h, ...(extra(x) ? [doel(x.o), extra(x)] : doel(x.o) ? [doel(x.o)] : [])]), periodes: b.periodes, keuzes: Object.entries(b.keuzes).map(([h, k]) => [h, ...k]) };
 }
 // Bij een nieuwe begroting zonder ING-gegevens: koppelingen meenemen naar posten met dezelfde naam in dezelfde groep.
@@ -878,7 +898,7 @@ function controleVenster(v, uitNaam) {
     const [a, b] = periodeFout(); if (!van.zet(a)) return van.invoer.focus(); if (!tot.zet(b)) return tot.invoer.focus();
     const n = nieuwAantal(v);
     if (!bewaarIng(verwerk(v, ing, van.invoer.value, tot.invoer.value))) return fout.textContent = 'Bewaren is niet gelukt. Misschien is de opslag vol. Er is niets geïmporteerd.';
-    weergave = 'werkelijk'; sluit(); teken(); bericht((n ? `${keer(n, 'transactie is', 'transacties zijn')} geïmporteerd.` : 'De periode is bewaard.') + (v.omgezet ? ` ${keer(v.omgezet, 'eerdere overboeking telt', 'eerdere overboekingen tellen')} nu als eigen rekening.` : ''));
+    weergave = 'werkelijk'; sluit(); teken(); bericht((n ? `${keer(n, 'transactie is', 'transacties zijn')} geïmporteerd.` : 'De periode is bewaard.') + (v.omgezet ? ` ${keer(v.omgezet, 'eerdere overboeking telt', 'eerdere overboekingen tellen')} nu als eigen rekening.` : '') + (v.apart ? ` ${keer(v.apart, 'eerdere betaling staat', 'eerdere betalingen staan')} nu apart als huur of hypotheek.` : ''));
   });
   bij();
 }
@@ -907,7 +927,7 @@ const SOORTEN = [
   [/\b(shell|esso|tinq|tango|totalenergies|texaco|tamoil|argos|avia|tankstation|fastned|allego)\b|^bp\b/, /benzine|brandstof|diesel|tanken|\bladen\b/, 1],
   [/\b(q-park|parkmobile|easypark|yellowbrick|\w*parkeer\w*|parking)\b/, /parke/],
   [/\b(ns groep|ns reizigers|ns-\w+|ov-?chip\w*|ovpay|translink|arriva|qbuzz|connexxion|gvb|htm)\b/, /openbaar vervoer|\bov\b|trein/],
-  [/\b(hypotheek\w*|hypotheken)\b/, /hypothe/], [/\b(woningstichting|woningcorporatie|woonstichting|huur)\b/, /\bhuur\b/], [/\bvve\b|vereniging van eigenaren/, /\bvve\b/],
+  [/\b(woningstichting|woningcorporatie|woonstichting)\b/, /\bhuur\b/], [/\bvve\b|vereniging van eigenaren/, /\bvve\b/],
   [/\b(thuisbezorgd\w*|uber eats|deliveroo|mcdonald\w*|burger king|kfc|domino\w*|new york pizza|restaurant|eetcafe|café|cafe|lunchroom|pizzeria|snackbar|cafetaria|starbucks)\b/, /uit eten|horeca|restaurant|eten buiten/, 1],
   [/\b(zalando|h&m|c&a|zeeman|wibra|primark|vinted|we fashion|van haren|scapino|kleding\w*|schoenen)\b/, /kleding|kleren|schoen/, 1],
   [/\b(kruidvat|etos|trekpleister|da drogist\w*|drogist\w*)\b/, /drogist|verzorging/, 1], [/\b(kapper\w*|kapsalon|barbershop)\b/, /kapper|verzorging/, 1],
@@ -939,13 +959,18 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
     const tw = twijfelOver(p); if (geweigerd.has(p.id) || tw === 'sparen' || tw === 'creditcard' || !c) continue;
     const ps = c > 0 ? ink : uitg, naam = plat(p.naam), ws = new Set(woorden(p.naam)), m = maandBedragen(per.get(p.id)), midden = Math.abs(m[m.length >> 1]);
     const zet = (post, reden) => uit.set(p.id, { id: p.id, post: post.id || post, reden });
-    const zelfde = geleerd.get(begin(p.naam)); if (zelfde && ps.some(q => q.id === zelfde)) { zet(zelfde, 'zoals een eerdere naam'); continue; }
-    const opNaam = ps.filter(q => (q.n.length > 1 && !GEWOON.has(q.n) && (' ' + [...ws].join(' ') + ' ').includes(' ' + woorden(q.n).join(' ') + ' ')) || woorden(q.n).some(s => s.length > 3 && !GEWOON.has(s) && ws.has(s)));
+    const tikkie = TIKKIE.test(p.naam), apart = soortVan(p), tip = p.tip && ps.find(q => q.n === p.tip); if (tip) { zet(tip, 'staat in de omschrijving'); continue; }
+    // Een post voor huur of hypotheek past alleen bij zo'n betaling. Staat er een naam bij, zoals "Huur Fien", dan moet die ook kloppen.
+    const past = q => { const k = Object.keys(APART).find(k => APART[k].post.test(q.n)); return !k || (apart === k && (k === 'hypotheek' || woorden(q.n).every(s => APART[k].post.test(s) || GEWOON.has(s) || ws.has(s)))); };
+    if (apart) { const q = ps.filter(q => APART[apart].post.test(q.n) && past(q)); if (q.length) { zet(dichtst(q, midden), apart); continue; } }
+    const zelfde = !apart && !tikkie && geleerd.get(begin(p.naam)); if (zelfde && ps.some(q => q.id === zelfde)) { zet(zelfde, 'zoals een eerdere naam'); continue; }
+    const opNaam = apart ? [] : ps.filter(q => past(q) && ((q.n.length > 1 && !GEWOON.has(q.n) && (' ' + [...ws].join(' ') + ' ').includes(' ' + woorden(q.n).join(' ') + ' ')) || (!tikkie && woorden(q.n).some(s => s.length > 3 && !GEWOON.has(s) && ws.has(s)))));
     if (opNaam.length) { zet(dichtst(opNaam, midden), 'zelfde naam als de post'); continue; }
-    const soort = (c > 0 ? BIJ : SOORTEN).find(([wie]) => wie.test(naam));
-    if (soort) { let q = ps.filter(q => soort[1].test(q.n)); if (!q.length) q = ps.filter(q => soort[1].test(q.g) && (q.alleen || Math.abs(q.c - midden) <= q.c * .1)); if (!q.length && soort[2] && flex.length === 1) q = flex; if (q.length) { zet(dichtst(q, midden), 'bekende naam'); continue; } }
+    if (tikkie) continue;
+    const soort = !apart && (c > 0 ? BIJ : SOORTEN).find(([wie]) => wie.test(naam));
+    if (soort) { let q = ps.filter(q => past(q) && soort[1].test(q.n)); if (!q.length) q = ps.filter(q => past(q) && soort[1].test(q.g) && (q.alleen || Math.abs(q.c - midden) <= q.c * .1)); if (!q.length && soort[2] && flex.length === 1) q = flex; if (q.length) { zet(dichtst(q, midden), 'bekende naam'); continue; } }
     // Komt bijna elke maand terug met ongeveer het begrote bedrag.
-    if (m.length >= 3 && m.length >= alle * .6) for (const q of ps) if (q.c && (q.type === 'inkomen' || q.type === 'vast')) { const af = Math.abs(q.c - midden) / q.c; if (af <= (c > 0 ? .15 : .01)) paren.push([af, p.id, q.id]); }
+    if (m.length >= 3 && m.length >= alle * .6) for (const q of ps) if (q.c && (past(q) || !apart && !woorden(q.n).some(s => !GEWOON.has(s) && !APART.huur.post.test(s))) && (q.type === 'inkomen' || q.type === 'vast')) { const af = Math.abs(q.c - midden) / q.c; if (af <= (c > 0 ? .15 : .01)) paren.push([af, p.id, q.id]); }
   }
   const bezet = new Set([...uit.values()].map(v => v.post)); for (const p of ing.partijen) if (p.doel) bezet.add(p.doel);
   for (const [, id, post] of paren.sort((a, b) => a[0] - b[0])) if (!uit.has(id) && !bezet.has(post)) { bezet.add(post); uit.set(id, { id, post, reden: 'bedrag lijkt op je begroting' }); }
