@@ -42,7 +42,7 @@ header div{display:flex;gap:8px}
 #legenda b{display:block;font-size:17px;color:var(--ink)}
 #legenda b.rood{color:var(--rood)}
 #legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-#kaarten{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.kaarten{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr)}
 .kaart{background:var(--kaart);border:1px solid var(--rand);border-radius:16px;overflow:hidden}
 .kaart h2{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;font-size:18px}
 .rij{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 16px;border:0;background:none;text-align:left}
@@ -80,10 +80,26 @@ textarea{min-height:150px;font-size:16px;resize:vertical}
 dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin:14px 0}
 dd{text-align:right;font-weight:600}
 dialog p{margin-top:10px}
+.duo{display:flex;gap:8px;margin-top:10px}.duo .knop{flex:1}
+#tabs{margin:6px 0 4px}
+.uitlegw{margin:12px 0;font-size:15px}
+.blok{background:var(--kaart);border:1px solid var(--rand);border-radius:16px;padding:14px 16px;margin:12px 0}
+.blok h3{font-size:17px}.blok p{margin:4px 0;font-size:15px}.blok select{margin-top:8px}
+.indelen{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.indelen .knop,.r2 .knop{flex:none}
+.r2{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--rand)}
+.blok>h3+.r2,.blok>.r2:first-child,.vraag .r2{border-top:0}
+.vraag{border-top:1px solid var(--rand);margin-top:10px;padding:8px 0 4px}
+.twee{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}
+.pst{display:block;width:100%;padding:10px 16px;border:0;border-top:1px solid var(--rand);background:none;text-align:left;font-size:15px}
+.knoppost{padding-left:42px}.knoppost:focus-visible{outline-offset:-3px}
+.drie{display:block}.drie>span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;margin-top:2px}
+.onder{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;color:var(--zacht);font-size:14px}td,th{text-align:right;padding:8px 0 8px 8px;border-top:1px solid var(--rand)}thead th{border:0}td:first-child,th:first-child{text-align:left;padding-left:0}td small{display:block}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:calc(100% - 32px);max-width:520px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:0 6px;box-shadow:0 4px 20px #0005}
 #toast span{flex:1 1 190px;min-width:0;padding:6px 0}
 #toast button{min-height:44px;border:0;background:none;color:inherit;font-weight:700;padding:0 10px;text-decoration:underline}
-@media(min-width:760px){#kaarten{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.kaart h2{padding:14px 12px;font-size:16px;flex-wrap:wrap}.rij{padding-inline:12px}.post{padding-left:38px}.acties{padding-inline:12px}.voet{padding-inline:12px}.leeg{padding-inline:38px 12px}dialog{margin:auto;border-radius:22px}}
+@media(min-width:760px){.kaarten{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.kaart h2{padding:14px 12px;font-size:16px;flex-wrap:wrap}.rij{padding-inline:12px}.post{padding-left:38px}.acties{padding-inline:12px}.voet{padding-inline:12px}.leeg{padding-inline:38px 12px}.pst{padding-inline:12px}.knoppost{padding-left:38px}dialog{margin:auto;border-radius:22px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -98,18 +114,22 @@ dialog p{margin-top:10px}
   </section>
   <div id="app" hidden>
     <header><h1>Huishoudbudget</h1><div><button class="knop" id="delen">Delen</button><button class="knop" id="menu">Menu</button></div></header>
+    <div class="duo" id="tabs"><button class="knop" id="tabB">Begroting</button><button class="knop" id="tabW">Werkelijk</button></div>
+    <div id="begroting">
     <section id="kop" aria-live="polite"><span class="zacht">Nog niet bestemd</span><strong id="over" class="bedrag"></strong><span id="uitleg" class="zacht"></span></section>
     <div id="balk" role="img"></div>
     <div id="streep" class="zacht" hidden>Streep = 100% van het inkomen</div>
     <div id="legenda"></div>
-    <div id="kaarten"></div>
+    <div id="kaarten" class="kaarten"></div>
+    </div>
+    <div id="werkelijk" hidden></div>
   </div>
 </main>
 <dialog id="venster" aria-labelledby="vtitel"></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.0.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.1.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -193,8 +213,8 @@ function controleer(json) {
   }
   return uit;
 }
-const naarJson = d => JSON.stringify({ versie: 1, secties: TYPES.map(([type]) => ({ type,
-  groepen: d[type].map(g => ({ naam: g.naam, posten: g.posten.map(p => ({ naam: p.naam, bedrag: p.centen / 100 })) })) })) }, null, 2);
+const naarJson = (d, b) => JSON.stringify({ versie: 1, secties: TYPES.map(([type]) => ({ type,
+  groepen: d[type].map(g => ({ naam: g.naam, posten: g.posten.map(p => ({ naam: p.naam, bedrag: p.centen / 100 })) })) })), ...(b && b.partijen.length ? { ing: ingNaarBackup(d, b) } : {}) }, null, b && b.partijen.length ? 0 : 2);
 
 function meldOpslag(t) { $('opslagfout').textContent = t; $('opslagfout').hidden = !t; }
 function laad() {
@@ -242,6 +262,9 @@ function pijl() {
 function teken() {
   $('start').hidden = !!data; $('app').hidden = !data;
   if (!data) return;
+  const echt = weergave === 'werkelijk';
+  $('begroting').hidden = echt; $('werkelijk').hidden = !echt;
+  for (const [id, aan] of [['tabB', !echt], ['tabW', echt]]) { $(id).classList.toggle('hoofd', aan); $(id).setAttribute('aria-pressed', String(aan)); }
   const focus = document.activeElement?.dataset?.f;
   const t = totalen(data), pr = procenten(t), uit = t.vast + t.flexibel, tekort = t.over < 0;
   $('over').textContent = euro(t.over);
@@ -269,7 +292,8 @@ function teken() {
         ] : [])].filter(Boolean);
     }),
     el('div', { className: 'voet' }, knop('+ Groep', () => groepVenster(type), '', { 'aria-label': 'Groep toevoegen aan ' + titel })))));
-  if (focus) document.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus();
+  if (echt) tekenWerkelijk(); else $('werkelijk').replaceChildren();
+  if (focus) document.querySelector(`${echt ? '#werkelijk' : '#begroting'} [data-f="${CSS.escape(focus)}"]`)?.focus();
 }
 
 /* ---------- Vensters ---------- */
@@ -384,31 +408,37 @@ function bericht(tekst, tijd = 5000) {
 /* ---------- Import, back-up, delen, wissen ---------- */
 function importVenster(begin = '') {
   const tekst = veld('json', 'Plak hier de JSON-tekst', el('textarea', { value: begin, spellcheck: false, autocomplete: 'off' }));
-  const kijk = s => { let d; try { d = controleer(s); } catch (e) { tekst.zet(e.message); return tekst.invoer.focus(); } bevestigImport(d, s); };
+  const kijk = s => { let d, b; try { d = controleer(s); b = controleerIng(JSON.parse(s.replace(/^\ufeff/, '')), d); } catch (e) { tekst.zet(e.message); return tekst.invoer.focus(); } bevestigImport(d, s, b); };
   const bestand = el('input', { type: 'file', accept: '.json,application/json,text/plain', hidden: true, id: 'bestand', onchange: async () => {
     const f = bestand.files[0]; if (!f) return;
-    if (f.size > 2e6) return tekst.zet('Dit bestand is te groot.');
-    try { tekst.invoer.value = await f.text(); } catch { return tekst.zet('Dit bestand kan niet worden gelezen.'); }
-    bestand.value = ''; tekst.zet(''); kijk(tekst.invoer.value);
+    if (f.size > 2e7) return tekst.zet('Dit bestand is te groot.');
+    let inhoud; try { inhoud = await f.text(); } catch { return tekst.zet('Dit bestand kan niet worden gelezen.'); }
+    bestand.value = ''; tekst.zet(''); if (inhoud.length < 1e5) tekst.invoer.value = inhoud; kijk(inhoud);
   } });
   toonVenster('Gegevens importeren', [knop('Bestand kiezen', () => bestand.click()), bestand, ...tekst.delen,
     el('div', { className: 'rijknop' }, el('button', { className: 'knop hoofd' }, 'Controleren'))], () => kijk(tekst.invoer.value));
 }
-function bevestigImport(d, bron) {
+function bevestigImport(d, bron, b) {
   const t = totalen(d), n = TYPES.reduce((s, [k]) => s + d[k].length, 0), m = TYPES.reduce((s, [k]) => s + d[k].reduce((a, g) => a + g.posten.length, 0), 0);
   const heeft = data && TYPES.some(([k]) => data[k].length);
   const regel = (k, c) => [el('dt', {}, k), el('dd', { className: 'bedrag' + (c < 0 ? ' rood' : '') }, euro(c))];
   toonVenster('Klopt dit?', [
     el('dl', {}, ...TYPES.flatMap(([k, titel]) => regel(titel, t[k])), ...regel('Nog niet bestemd', t.over)),
     el('p', { className: 'zacht' }, `${n} ${n === 1 ? 'groep' : 'groepen'} en ${m} ${m === 1 ? 'post' : 'posten'}.`),
-    heeft ? el('p', { className: 'gevaar' }, 'Let op: dit vervangt alle gegevens die nu in de app staan.') : null,
+    b ? el('p', { className: 'zacht' }, `Ook ${keer(b.tx.length, 'ING-transactie', 'ING-transacties')} met koppelingen.${ing.tx.length ? ' Deze vervangen de transacties die nu in de app staan.' : ''}`) : ing.tx.length ? el('p', { className: 'zacht' }, 'Je ING-transacties blijven staan. Koppelingen blijven werken voor posten die hetzelfde heten en in dezelfde groep staan.') : null,
+    heeft ? el('p', { className: 'gevaar' }, 'Let op: dit vervangt je hele begroting die nu in de app staat.') : null,
     heeft ? el('div', { className: 'stapel' }, knop('Eerst een back-up maken', exporteer)) : null,
-    el('div', { className: 'rijknop' }, knop('Terug', () => importVenster(bron)), el('button', { className: 'knop hoofd' }, heeft ? 'Vervangen' : 'Importeren'))
-  ], () => { data = d; open.clear(); sluit(); verbergToast(); bewaar(); bericht('De gegevens zijn geïmporteerd.'); });
+    el('div', { className: 'rijknop' }, knop('Terug', () => importVenster(bron.length < 1e5 ? bron : '')), el('button', { className: 'knop hoofd' }, heeft ? 'Vervangen' : 'Importeren'))
+  ], () => {
+    const nieuw = b || structuredClone(ing);
+    if (!b && data) koppelOpNaam(data, d, nieuw);
+    const oud = data; data = d;
+    if (nieuw.partijen.length && !bewaarIng(nieuw)) { data = oud; teken(); return sluit(); }
+    open.clear(); sluit(); verbergToast(); bewaar(); bericht('De gegevens zijn geïmporteerd.'); });
 }
 function exporteer() {
   const n = new Date(), dag = [n.getFullYear(), n.getMonth() + 1, n.getDate()].map(x => String(x).padStart(2, '0')).join('-');
-  const url = URL.createObjectURL(new Blob([naarJson(data)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([naarJson(data, ing)], { type: 'application/json' }));
   const a = el('a', { href: url, download: `huishoudbudget-back-up-${dag}.json` });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
@@ -440,16 +470,383 @@ function deelVenster() {
     el('div', { className: 'rijknop' }, knop('Kopiëren', kopieer, navigator.share ? '' : 'hoofd'), navigator.share ? knop('Delen via…', deel, 'hoofd') : null)]);
 }
 function menuVenster() {
-  toonVenster('Menu', [el('div', { className: 'stapel' }, knop('Gegevens importeren', () => importVenster()), knop('Back-up maken', () => { exporteer(); sluit(); bericht('De back-up is aangemaakt. Kijk bij je downloads.'); }), knop('Alle gegevens wissen', wisVenster, 'gevaar')),
-    el('p', { className: 'zacht' }, 'Alles staat alleen op dit toestel. Maak af en toe een back-up.'), el('p', { className: 'zacht' }, 'Versie ' + VERSIE)]);
+  toonVenster('Menu', [el('div', { className: 'stapel' }, knop('Gegevens importeren', () => importVenster()), knop('ING-bestand importeren', kiesIng), knop('Back-up maken', () => { exporteer(); sluit(); bericht('De back-up is aangemaakt. Kijk bij je downloads.'); }), ing.partijen.length ? knop('Alleen ING-transacties wissen', wisIngVenster, 'gevaar') : null, knop('Alle gegevens wissen', wisVenster, 'gevaar')),
+    el('p', { className: 'zacht' }, 'Alles staat alleen op dit toestel. Maak af en toe een back-up en bewaar die veilig: ook je ING-transacties staan erin.'), el('p', { className: 'zacht' }, 'Versie ' + VERSIE)]);
 }
 function wisVenster() {
-  toonVenster('Alle gegevens wissen?', [el('p', {}, 'Alle groepen, posten en bedragen verdwijnen van dit toestel. Dit kun je niet ongedaan maken.'),
+  toonVenster('Alle gegevens wissen?', [el('p', {}, 'Alle groepen, posten, bedragen en ING-transacties verdwijnen van dit toestel. Dit kun je niet ongedaan maken.'),
     el('div', { className: 'stapel' }, knop('Eerst een back-up maken', exporteer)),
     el('div', { className: 'rijknop' }, knop('Alles wissen', () => {
       try { for (const k of Object.keys(localStorage)) if (k.startsWith('huishoudbudget-')) localStorage.removeItem(k); }
       catch { sluit(); return meldOpslag('Wissen is niet gelukt.'); }
-      data = null; open.clear(); verbergToast(); sluit(); meldOpslag(''); teken();
+      data = null; ing = leegIng(); weergave = 'begroting'; open.clear(); verbergToast(); sluit(); meldOpslag(''); teken();
+    }, 'gevaar'))]);
+}
+
+/* ---------- ING-import: alles gebeurt op dit toestel ---------- */
+const SLEUTEL_ING = 'huishoudbudget-ing';
+const SPAREN = '~sparen', EIGEN = '~eigen';
+// zout: willekeurig per toestel, zodat controlecodes niet te vergelijken zijn. tx: d datum, c centen (af is negatief), p partij, r rekeningcode, h controlecode, o uitzondering.
+const leegIng = () => ({ v: 1, zout: nieuwId() + nieuwId(), n: 0, partijen: [], tx: [], periodes: [], keuzes: {} });
+let ing = leegIng(), weergave = 'begroting';
+
+function hash(s) { // cyrb53: alleen om gelijke regels te herkennen
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return 4294967296 * (2097151 & b) + (a >>> 0);
+}
+const plat = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+// Bewust kort: genoeg om eigen rekeningen te onderscheiden, te kort om het nummer uit af te leiden.
+const rekCode = (nr, zout) => nr ? 'r' + (hash(zout + nr) % 1048576).toString(36) : 'r-';
+
+/* Datums als tekst JJJJ-MM-DD */
+const iso = t => new Date(t).toISOString().slice(0, 10);
+const erbij = (d, n) => iso(Date.parse(d + 'T00:00:00Z') + n * 864e5);
+const vandaag = () => { const n = new Date(); return iso(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); };
+const toonDatum = d => d.split('-').reverse().join('-');
+const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const toonMaand = m => `${MAANDEN[m.slice(5) - 1]} ${m.slice(0, 4)}`;
+const maandEinde = m => iso(Date.UTC(+m.slice(0, 4), +m.slice(5), 0));
+const maandErna = m => erbij(maandEinde(m), 1).slice(0, 7);
+function leesDatum(s) {
+  let m = /^(\d{4})-?(\d\d)-?(\d\d)$/.exec(s.trim()), d;
+  if (m) d = `${m[1]}-${m[2]}-${m[3]}`;
+  else if ((m = /^(\d\d)[-/](\d\d)[-/](\d{4})$/.exec(s.trim()))) d = `${m[3]}-${m[2]}-${m[1]}`;
+  else return null;
+  const t = Date.parse(d + 'T00:00:00Z');
+  return Number.isNaN(t) || iso(t) !== d ? null : d;
+}
+
+const KOLOMMEN = { // sleutel: [naam in meldingen, verplicht, herkende namen zonder leestekens]
+  datum: ['Datum', 1, ['datum', 'date']], naam: ['Naam / Omschrijving', 1, ['naamomschrijving', 'naam', 'omschrijving', 'namedescription']],
+  afbij: ['Af Bij', 1, ['afbij', 'debitcredit']], bedrag: ['Bedrag (EUR)', 1, ['bedrageur', 'bedrag', 'amounteur']],
+  med: ['Mededelingen', 1, ['mededelingen', 'notifications']], rek: ['Rekening', 0, ['rekening', 'account']],
+  tegen: ['Tegenrekening', 0, ['tegenrekening', 'counterparty']], saldo: ['Saldo na mutatie', 0, ['saldonamutatie', 'resultingbalance']],
+  soort: ['Mutatiesoort', 0, ['mutatiesoort', 'transactiontype']] };
+
+function csvRijen(t, scheiding) {
+  const uit = []; let cellen = [], v = '', aan = false, regel = 1, start = 1;
+  const klaar = () => { cellen.push(v); if (cellen.length > 1 || v.trim()) uit.push({ cellen, regel: start }); cellen = []; v = ''; };
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '\n') regel++;
+    if (aan) { if (c !== '"') v += c; else if (t[i + 1] === '"') { v += c; i++; } else aan = false; }
+    else if (c === '"' && !v.trim()) { aan = true; v = ''; }
+    else if (c === scheiding) { cellen.push(v); v = ''; }
+    else if (c === '\n') { klaar(); start = regel; }
+    else v += c;
+  }
+  if (aan) throw new Error('Het bestand is niet compleet: een aanhalingsteken wordt niet gesloten. Download het opnieuw bij ING.');
+  klaar();
+  return uit;
+}
+// Leest de tekst van een ING-CSV. Eén foute regel is genoeg om te stoppen, anders kloppen de totalen niet.
+function leesIng(tekst) {
+  const t = tekst.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/^sep=.\n/i, '').replace(/^\s*\n/, '');
+  if (!t.trim()) throw new Error('Dit bestand is leeg.');
+  const kop = t.split('\n', 1)[0];
+  const zoek = s => { const k = {}; let namen; try { namen = csvRijen(kop, s)[0].cellen; } catch { return { k, namen: [] }; }
+    namen = namen.map(n => n.toLowerCase().replace(/[^a-z]/g, ''));
+    for (const [id, [, , alias]] of Object.entries(KOLOMMEN)) { const a = alias.find(x => namen.includes(x)); if (a) k[id] = namen.indexOf(a); }
+    return { s, k, namen }; };
+  const beste = [';', ',', '\t'].map(zoek).sort((a, b) => Object.keys(b.k).length - Object.keys(a.k).length)[0], { k } = beste;
+  const mist = Object.entries(KOLOMMEN).filter(([id, [, moet]]) => moet && k[id] === undefined).map(([, [n]]) => `"${n}"`);
+  if (mist.length) throw new Error((mist.length > 3 ? 'Dit lijkt geen CSV-bestand van ING. ' : '') + `${mist.length === 1 ? 'Deze kolom ontbreekt' : 'Deze kolommen ontbreken'}: ${mist.join(', ')}.`);
+  if (beste.namen.includes('rekeningnaam')) throw new Error('Dit lijkt een bestand van een spaarrekening. Kies het bestand van je betaalrekening; daar staan je spaaropdrachten ook in.');
+  const fouten = [], rijen = [];
+  for (const { cellen, regel } of csvRijen(t, beste.s).slice(1)) {
+    const w = id => (cellen[k[id]] ?? '').trim(), d = leesDatum(w('datum')), b = leesBedrag(w('bedrag')), ab = w('afbij').toLowerCase();
+    const af = ab === 'af' || ab === 'debit', bij = ab === 'bij' || ab === 'credit';
+    if (!d || b.fout || !(af || bij)) { fouten.push(`regel ${regel} (${!d ? 'datum' : b.fout ? 'bedrag' : 'af of bij'})`); continue; }
+    rijen.push({ d, c: af ? -b.centen : b.centen, naam: w('naam') || w('soort') || 'Zonder naam', med: w('med'), rek: w('rek').replace(/\s/g, '').toUpperCase(), tegen: w('tegen').replace(/\s/g, '').toUpperCase(), saldo: w('saldo') });
+  }
+  if (fouten.length) throw new Error(`${fouten.length === 1 ? 'Eén regel klopt' : fouten.length + ' regels kloppen'} niet: ${fouten.slice(0, 5).join(', ')}${fouten.length > 5 ? ' en meer' : ''}. Er is niets geïmporteerd.`);
+  if (!rijen.length) throw new Error('Er staan geen transacties in dit bestand.');
+  return rijen;
+}
+// Bepaalt de tegenpartij. Sparen, twijfel en eigen rekening zijn aparte partijen, ook bij dezelfde naam.
+const SPAARBOEKING = /^(?:(?:naar|van)\s+)?(?:ing\s+)?(?:(?:oranje|bonus|profijt|internet)\s+)?[a-z]*spaarrekening\b/i;
+function tegenpartij(r, eigen) {
+  let naam = r.naam.replace(/\b[A-Z]{2}\d{2}\s?[A-Z]{4}[\s\d]{7,}\d\b/gi, ' ').replace(/\d{8,}/g, ' ').replace(/^(?:bck|ccv|sumup|zettle_?)\s*\*\s*/i, '').replace(/\s+/g, ' ').trim();
+  const iban = /^[A-Z]{2}\d{2}[A-Z0-9]{10,}$/.test(r.tegen);
+  if (!iban) naam = naam.replace(/^(.*?[a-z].*?)\s+\d{3,}\b.*$/i, '$1'); // pinbetaling: filiaalnummer en plaats eraf
+  naam = naam.slice(0, MAX_NAAM) || 'Zonder naam';
+  let soort = '', doel = null;
+  if (iban && eigen(r.tegen)) [soort, doel] = ['eigen', EIGEN];
+  else if (!iban && (SPAARBOEKING.test(r.naam) || SPAARBOEKING.test(r.med))) [soort, doel] = ['sparen', SPAREN];
+  else if (/spar(?:en|ing)|spaar|deposito/i.test(r.naam + ' ' + r.med)) soort = 'twijfel';
+  return { naam, sleutel: soort + '|' + plat(naam), doel, twijfel: soort === 'twijfel' };
+}
+// Vergelijkt het bestand met wat er al is. Verandert nog niets.
+function vergelijk(rijen, b) {
+  const nrs = new Set(rijen.map(r => r.rek)), codes = new Set(b.periodes.map(p => p[0]));
+  const eigen = nr => nrs.has(nr) || codes.has(rekCode(nr, b.zout));
+  const groepen = new Map(), bestaat = new Map();
+  for (const x of b.tx) bestaat.set(x.h, (bestaat.get(x.h) || 0) + 1);
+  for (const r of rijen) {
+    r.partij = tegenpartij(r, eigen); r.r = rekCode(r.rek, b.zout);
+    r.h = hash([b.zout, r.rek, r.d, r.c, plat(r.naam), r.tegen, plat(r.med)].join('\u0001')).toString(36);
+    groepen.has(r.h) ? groepen.get(r.h).push(r) : groepen.set(r.h, [r]);
+  }
+  // Eerdere transacties die niet precies zo in dit bestand staan, kunnen dezelfde betaling zijn met een andere omschrijving.
+  const naam = new Map(b.partijen.map(p => [p.id, p.sleutel.split('|').slice(1).join('|')])), lijkt = new Map();
+  const gelijkenis = (r, d, c, n) => [r, d, c, n].join('\u0001');
+  for (const x of b.tx) if (!groepen.has(x.h)) { const s = gelijkenis(x.r, x.d, x.c, naam.get(x.p)); lijkt.set(s, (lijkt.get(s) || 0) + 1); }
+  const uit = [], vragen = [];
+  for (const [h, rs] of groepen) {
+    const m = rs.length, n = bestaat.get(h) || 0, k = b.keuzes[h], it = { h, rs, m, n, totaal: Math.max(m, n) };
+    uit.push(it);
+    if (n >= m) continue;
+    if (k && k[0] === m) { it.totaal = Math.max(n, k[1]); continue; }
+    if (m > 1) { it.minder = Math.max(n, 1); it.zelfdeSaldo = !!rs[0].saldo && new Set(rs.map(r => r.saldo)).size < m; vragen.push(it); continue; }
+    const s = gelijkenis(rs[0].r, rs[0].d, rs[0].c, plat(rs[0].partij.naam));
+    if (lijkt.get(s)) { lijkt.set(s, lijkt.get(s) - 1); it.minder = 0; it.lijkt = true; vragen.push(it); }
+  }
+  return { items: uit, vragen, rijen };
+}
+const nieuwAantal = v => v.items.reduce((s, x) => s + x.totaal - x.n, 0);
+function voegPeriode(lijst, r, van, tot) {
+  const uit = [];
+  for (const p of [...lijst, [r, van, tot]].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1)) {
+    const v = uit.at(-1);
+    if (v && v[0] === p[0] && p[1] <= erbij(v[2], 1)) { if (p[2] > v[2]) v[2] = p[2]; } else uit.push([...p]);
+  }
+  return uit;
+}
+function verwerk(v, b, van, tot) { // geeft een nieuwe versie van de ING-gegevens terug
+  const u = structuredClone(b), bij = new Map(u.partijen.map(p => [p.sleutel, p]));
+  for (const it of v.items) {
+    for (const r of it.rs.slice(0, it.totaal - it.n)) {
+      let p = bij.get(r.partij.sleutel);
+      if (!p) { p = { id: 'p' + (++u.n), ...r.partij }; u.partijen.push(p); bij.set(p.sleutel, p); }
+      u.tx.push({ d: r.d, c: r.c, p: p.id, r: r.r, h: r.h });
+    }
+    if (it.totaal < it.m) u.keuzes[it.h] = [it.m, it.totaal];
+  }
+  u.tx.sort((a, z) => a.d < z.d ? -1 : a.d > z.d ? 1 : 0);
+  const eind = tot >= vandaag() ? erbij(vandaag(), -1) : tot; // vandaag is nog niet voorbij
+  if (van <= eind) for (const r of new Set(v.rijen.map(x => x.r))) u.periodes = voegPeriode(u.periodes, r, van, eind);
+  return u;
+}
+// Een maand is volledig als elke gebruikte rekening alle dagen van die maand dekt.
+function volleMaanden(periodes) {
+  const per = new Map();
+  for (const [r, van, tot] of periodes) {
+    if (!per.has(r)) per.set(r, new Set());
+    for (let m = van.slice(0, 7); m <= tot.slice(0, 7); m = maandErna(m)) if (van <= m + '-01' && tot >= maandEinde(m)) per.get(r).add(m);
+  }
+  const [eerste, ...rest] = per.values();
+  return eerste ? [...eerste].filter(m => rest.every(s => s.has(m))).sort() : [];
+}
+// Rekent alles per doel (post, sparen, eigen of niets) en maand uit.
+function werkelijk() {
+  const posten = new Map(TYPES.flatMap(([t]) => data[t].flatMap(g => g.posten.map(p => [p.id, t]))));
+  const geldig = d => d === SPAREN || d === EIGEN || posten.has(d), partij = new Map(ing.partijen.map(p => [p.id, p]));
+  const doelVan = x => geldig(x.o) ? x.o : geldig(partij.get(x.p).doel) ? partij.get(x.p).doel : null;
+  const som = new Map(), indelen = new Map(), vol = volleMaanden(ing.periodes);
+  for (const x of ing.tx) {
+    const doel = doelVan(x), m = x.d.slice(0, 7), c = posten.get(doel) === 'inkomen' ? x.c : -x.c;
+    if (doel === null) { const i = indelen.get(x.p) || { partij: partij.get(x.p), n: 0, c: 0 }; i.n++; i.c += x.c; indelen.set(x.p, i); }
+    if (!som.has(doel)) som.set(doel, new Map());
+    som.get(doel).set(m, (som.get(doel).get(m) || 0) + c);
+  }
+  const maand = (doel, m) => som.get(doel)?.get(m) || 0;
+  const gem = doel => vol.length ? Math.round(vol.reduce((s, m) => s + maand(doel, m), 0) / vol.length) || 0 : null;
+  return { vol, maand, gem, doelVan, partij, indelen: [...indelen.values()].sort((a, b) => Math.abs(b.c) - Math.abs(a.c)) };
+}
+
+/* Bewaren, back-up en terugzetten */
+function controleerIng(j, d) {
+  const x = j.ing; if (x === undefined) return null;
+  const nee = () => { throw new Error('De ING-gegevens in deze back-up zijn beschadigd.'); }, tekst = s => typeof s === 'string' && s.length < 200, dag = s => tekst(s) && /^\d{4}-/.test(s) && leesDatum(s) === s;
+  if (!x || typeof x !== 'object' || !tekst(x.zout) || ![x.partijen, x.transacties, x.periodes, x.keuzes].every(Array.isArray)) nee();
+  const doel = r => { if (r == null) return null; if (r === SPAREN || r === EIGEN) return r; const p = Array.isArray(r) && TYPES.some(t => t[0] === r[0]) && d[r[0]][r[1]]?.posten[r[2]]; return p ? p.id : nee(); };
+  const u = { ...leegIng(), zout: x.zout, n: x.partijen.length };
+  u.partijen = x.partijen.map((p, i) => p && tekst(p.naam) && tekst(p.sleutel) ? { id: 'p' + (i + 1), naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel === true } : nee());
+  u.tx = x.transacties.map(t => {
+    if (!Array.isArray(t) || !dag(t[0]) || !Number.isSafeInteger(t[1]) || !u.partijen[t[2]] || !tekst(t[3]) || !tekst(t[4])) nee();
+    const o = doel(t[5]); return { d: t[0], c: t[1], p: u.partijen[t[2]].id, r: t[3], h: t[4], ...(o ? { o } : {}) };
+  });
+  for (const p of x.periodes) { if (!Array.isArray(p) || !tekst(p[0]) || !dag(p[1]) || !dag(p[2]) || p[1] > p[2]) nee(); u.periodes = voegPeriode(u.periodes, p[0], p[1], p[2]); }
+  for (const k of x.keuzes) { if (!Array.isArray(k) || !/^[a-z0-9]{1,12}$/.test(k[0]) || !Number.isSafeInteger(k[1]) || !Number.isSafeInteger(k[2])) nee(); u.keuzes[k[0]] = [k[1], k[2]]; }
+  return u;
+}
+function ingNaarBackup(d, b) {
+  const plek = new Map(TYPES.flatMap(([t]) => d[t].flatMap((g, i) => g.posten.map((p, k) => [p.id, [t, i, k]])))), nr = new Map(b.partijen.map((p, i) => [p.id, i]));
+  const doel = x => x === SPAREN || x === EIGEN ? x : plek.get(x) || null;
+  return { zout: b.zout, partijen: b.partijen.map(p => ({ naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: !!p.twijfel })),
+    transacties: b.tx.map(x => [x.d, x.c, nr.get(x.p), x.r, x.h, ...(doel(x.o) ? [doel(x.o)] : [])]), periodes: b.periodes, keuzes: Object.entries(b.keuzes).map(([h, k]) => [h, ...k]) };
+}
+// Bij een nieuwe begroting zonder ING-gegevens: koppelingen meenemen naar posten met dezelfde naam in dezelfde groep.
+function koppelOpNaam(oud, nieuw, b) {
+  const s = (t, g, p) => [t, plat(g.naam), plat(p.naam)].join('\u0001'), naar = new Map(), om = new Map();
+  for (const [t] of TYPES) for (const g of nieuw[t]) for (const p of g.posten) if (!naar.has(s(t, g, p))) naar.set(s(t, g, p), p.id);
+  for (const [t] of TYPES) for (const g of oud[t]) for (const p of g.posten) if (naar.has(s(t, g, p))) om.set(p.id, naar.get(s(t, g, p)));
+  for (const p of b.partijen) p.doel = om.get(p.doel) || p.doel;
+  for (const x of b.tx) if (x.o) x.o = om.get(x.o) || x.o;
+}
+function laadIng() {
+  ing = leegIng();
+  let ruw = null; try { ruw = localStorage.getItem(SLEUTEL_ING); } catch { return; }
+  if (ruw === null) return;
+  try {
+    const b = JSON.parse(ruw), ids = new Set(b.partijen.map(p => p.id));
+    if (b.v !== 1 || !b.zout || !b.keuzes || !Array.isArray(b.periodes) || !b.tx.every(x => ids.has(x.p) && Number.isSafeInteger(x.c) && typeof x.d === 'string')) throw 0;
+    ing = b;
+  } catch {
+    try { localStorage.setItem('huishoudbudget-ing-onleesbaar', ruw); } catch {}
+    meldOpslag('De ING-transacties zijn onleesbaar. Zet je laatste back-up terug of importeer je ING-bestand opnieuw.');
+  }
+}
+function bewaarIng(b = ing) { // true als het bewaren lukt; anders blijft alles zoals het was
+  try { localStorage.setItem(SLEUTEL_ING, JSON.stringify(b)); ing = b; meldOpslag(''); teken(); return true; }
+  catch { meldOpslag('Bewaren van de ING-gegevens is niet gelukt. Misschien is de opslag vol.'); return false; }
+}
+
+/* Vensters */
+function kiesIng() {
+  const fout = el('div', { className: 'fout', role: 'alert' });
+  const bestand = el('input', { type: 'file', accept: '.csv,text/csv,text/comma-separated-values,text/plain', hidden: true, id: 'csv', onchange: async () => {
+    const f = bestand.files[0]; if (!f) return;
+    fout.textContent = '';
+    try {
+      if (f.size > 2e7) throw new Error('Dit bestand is te groot. Kies bij ING een kortere periode.');
+      let buf; try { buf = new Uint8Array(await f.arrayBuffer()); } catch { throw new Error('Dit bestand kan niet worden gelezen.'); }
+      if (buf[0] === 0x50 && buf[1] === 0x4b) throw new Error('Dit is een Excel- of zip-bestand. Kies bij ING voor CSV.');
+      let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { t = new TextDecoder('windows-1252').decode(buf); }
+      const rijen = leesIng(t), n = /(\d\d-\d\d-\d{4})_(\d\d-\d\d-\d{4})/.exec(f.name);
+      controleVenster(vergelijk(rijen, ing), n && [leesDatum(n[1]), leesDatum(n[2])]);
+    } catch (e) { fout.textContent = e.message; }
+    bestand.value = '';
+  } });
+  toonVenster('ING-bestand importeren', [
+    el('p', {}, 'Download in Mijn ING de af- en bijschrijvingen van je betaalrekening als CSV en kies dat bestand hier.'),
+    el('p', { className: 'zacht' }, 'Het bestand blijft op dit toestel. Rekeningnummers en mededelingen worden niet bewaard. Verwijder het bestand daarna uit je downloads.'),
+    el('div', { className: 'rijknop' }, knop('CSV-bestand kiezen', () => bestand.click(), 'hoofd')), bestand, fout]);
+}
+const regel2 = (a, b, soort = '') => el('div', { className: 'r2' }, el('span', {}, a), el('b', { className: 'bedrag ' + soort }, b));
+const afBij = c => `${euro(Math.abs(c))} ${c < 0 ? 'af' : 'bij'}`;
+const keer = (n, een, meer) => `${getal(n)} ${n === 1 ? een : meer}`;
+function controleVenster(v, uitNaam) {
+  const ds = v.rijen.map(r => r.d), min = ds.reduce((a, b) => a < b ? a : b), max = ds.reduce((a, b) => a > b ? a : b);
+  const goed = uitNaam && uitNaam[0] && uitNaam[1] && uitNaam[0] <= min && uitNaam[1] >= max;
+  const van = veld('van', 'Van', el('input', { type: 'date', value: goed ? uitNaam[0] : min })), tot = veld('tot', 'Tot en met', el('input', { type: 'date', value: goed ? uitNaam[1] : max }));
+  const maanden = el('p', { className: 'zacht', role: 'status' }), ok = el('button', { className: 'knop hoofd' }), fout = el('div', { className: 'fout', role: 'alert' });
+  const overgeslagen = v.items.reduce((s, x) => s + Math.min(x.n, x.m), 0);
+  const periodeFout = () => [van.invoer.value && van.invoer.value <= min ? '' : `Kies ${toonDatum(min)} of eerder: dan is de eerste transactie.`,
+    !tot.invoer.value || tot.invoer.value < max ? `Kies ${toonDatum(max)} of later: dan is de laatste transactie.` : tot.invoer.value > vandaag() && tot.invoer.value > max ? 'Deze datum ligt in de toekomst.' : ''];
+  const bij = () => {
+    const n = nieuwAantal(v), f = periodeFout();
+    ok.textContent = n ? `${keer(n, 'transactie', 'transacties')} importeren` : 'Niets nieuws, alleen periode bewaren';
+    const vol = f.some(Boolean) ? [] : volleMaanden(voegPeriode([], 'r', van.invoer.value, tot.invoer.value >= vandaag() ? erbij(vandaag(), -1) : tot.invoer.value));
+    maanden.textContent = 'Volledige maanden in dit bestand: ' + (vol.length ? vol.length > 2 ? `${vol.length}, van ${toonMaand(vol[0])} t/m ${toonMaand(vol.at(-1))}` : vol.map(toonMaand).join(' en ') : 'geen') + '.';
+  };
+  van.invoer.addEventListener('input', bij); tot.invoer.addEventListener('input', bij);
+  const zetten = [];
+  const vraag = it => {
+    const r = it.rs[0], alles = knop(it.lijkt ? 'Bewaren' : it.m === 2 ? 'Beide bewaren' : `Alle ${it.m} bewaren`, () => zet(it.m)), minder = knop(it.lijkt ? 'Overslaan' : it.minder === 1 ? 'Eén bewaren' : `${it.minder} bewaren`, () => zet(it.minder));
+    const zet = n => { it.totaal = n; for (const [k, aan] of [[alles, n === it.m], [minder, n !== it.m]]) { k.classList.toggle('hoofd', aan); k.setAttribute('aria-pressed', String(aan)); } bij(); };
+    zetten.push(() => zet(it.m), () => zet(it.minder)); zet(it.m);
+    return el('div', { className: 'vraag' }, el('p', {}, `${toonDatum(r.d)}: ${r.partij.naam}, ${afBij(r.c)}`),
+      el('p', { className: 'zacht' }, it.lijkt ? 'Er staat al zo\'n transactie in de app, met een andere omschrijving.' : `Staat ${it.m} keer precies gelijk in dit bestand${it.n ? ` en ${it.n} keer in de app` : ''}.${it.zelfdeSaldo ? ' Ook het saldo is gelijk, dus waarschijnlijk dubbel.' : ''}`),
+      el('div', { className: 'duo' }, alles, minder));
+  };
+  const vragen = v.vragen.map(vraag);
+  toonVenster('ING-bestand controleren', [
+    el('div', { className: 'blok' }, el('h3', {}, 'Gevonden'), regel2('Transacties', getal(v.rijen.length)), regel2('Eerste en laatste', `${toonDatum(min)} en ${toonDatum(max)}`),
+      regel2('Totaal bij', euro(v.rijen.reduce((s, r) => s + Math.max(r.c, 0), 0))), regel2('Totaal af', euro(v.rijen.reduce((s, r) => s + Math.max(-r.c, 0), 0)))),
+    el('div', { className: 'blok' }, el('h3', {}, 'Periode van dit bestand'), el('p', { className: 'zacht' }, 'Vul de periode in die je bij ING koos. Zo weet de app welke maanden volledig zijn.'),
+      el('div', { className: 'twee' }, el('div', {}, ...van.delen), el('div', {}, ...tot.delen)), maanden),
+    overgeslagen ? el('div', { className: 'blok' }, el('h3', {}, 'Al eerder geïmporteerd'), el('p', {}, keer(overgeslagen, 'transactie wordt', 'transacties worden') + ' overgeslagen.')) : null,
+    vragen.length ? el('div', { className: 'blok' }, el('h3', {}, `Mogelijk dubbel: ${vragen.length}`),
+      vragen.length > 3 ? el('div', { className: 'duo' }, knop('Alles bewaren', () => zetten.forEach((f, i) => i % 2 || f())), knop('Alles als dubbel zien', () => zetten.forEach((f, i) => i % 2 && f()))) : null, ...vragen) : null,
+    fout, el('div', { className: 'rijknop' }, ok)
+  ], () => {
+    const [a, b] = periodeFout(); if (!van.zet(a)) return van.invoer.focus(); if (!tot.zet(b)) return tot.invoer.focus();
+    const n = nieuwAantal(v);
+    if (!bewaarIng(verwerk(v, ing, van.invoer.value, tot.invoer.value))) return fout.textContent = 'Bewaren is niet gelukt. Misschien is de opslag vol. Er is niets geïmporteerd.';
+    weergave = 'werkelijk'; sluit(); teken(); bericht(n ? `${keer(n, 'transactie is', 'transacties zijn')} geïmporteerd.` : 'De periode is bewaard.');
+  });
+  bij();
+}
+function kiesDoel(waarde, leegTekst, label) {
+  const k = el('select', { 'aria-label': label }, el('option', { value: '' }, leegTekst),
+    ...TYPES.map(([t, titel]) => [titel, data[t].flatMap(g => g.posten.map(p => el('option', { value: p.id }, `${g.naam}: ${p.naam}`)))]).filter(x => x[1].length).map(([titel, o]) => el('optgroup', { label: titel }, ...o)),
+    el('optgroup', { label: 'Geen inkomen of uitgave' }, el('option', { value: SPAREN }, 'Sparen'), el('option', { value: EIGEN }, 'Eigen rekening (telt niet mee)')));
+  k.value = waarde || ''; if (k.selectedIndex < 0) k.value = '';
+  return k;
+}
+const koppel = (id, doel) => { const b = structuredClone(ing), p = b.partijen.find(x => x.id === id); if (p) { p.doel = doel || null; p.twijfel = false; } return bewaarIng(b); };
+function indelenVenster(max = 30) {
+  const { indelen } = werkelijk(), plek = venster.open ? venster.scrollTop : 0, opnieuw = () => indelenVenster(max);
+  toonVenster('Nog indelen', !indelen.length ? [el('p', {}, 'Alles is ingedeeld.')] : [
+    el('p', { className: 'zacht' }, `${keer(indelen.length, 'tegenpartij', 'tegenpartijen')}. Je kiest één keer, daarna onthoudt de app het. Mist er een post? Voeg die eerst toe aan je begroting.`),
+    ...indelen.slice(0, max).map(({ partij: p, n, c }) => {
+      const info = [el('h3', {}, p.twijfel ? 'Is dit sparen?' : p.naam), el('p', { className: 'zacht' }, `${p.twijfel ? p.naam + ': ' : ''}${n} keer, samen ${afBij(c)}`)], bekijk = knop('Bekijken', () => partijVenster(p.id, opnieuw), '', { 'aria-label': 'Bekijk transacties van ' + p.naam });
+      if (p.twijfel) return el('div', { className: 'blok', 'data-partij': p.naam }, ...info, el('p', { className: 'zacht' }, 'De naam of omschrijving verwijst naar sparen.'), el('div', { className: 'duo' }, knop('Ja, sparen', () => { koppel(p.id, SPAREN); opnieuw(); }), knop('Nee, betaling', () => { koppel(p.id, null); opnieuw(); })), el('div', { className: 'duo' }, bekijk));
+      const k = kiesDoel('', 'Kies een post', 'Post voor ' + p.naam), ok = knop('Koppelen', () => { koppel(p.id, k.value); opnieuw(); }, 'hoofd', { disabled: true, 'aria-label': p.naam + ' koppelen' });
+      k.onchange = () => { ok.disabled = !k.value; };
+      return el('div', { className: 'blok', 'data-partij': p.naam }, ...info, k, el('div', { className: 'duo' }, ok, bekijk));
+    }),
+    indelen.length > max ? knop(`Toon meer (nog ${indelen.length - max})`, () => indelenVenster(max + 30)) : null].filter(Boolean));
+  venster.scrollTop = plek;
+}
+function partijVenster(id, terug, max = 50) {
+  const p = ing.partijen.find(x => x.id === id); if (!p) return weg();
+  const txs = ing.tx.filter(x => x.p === id).reverse(), k = kiesDoel(p.doel, 'Nog indelen', 'Post voor ' + p.naam);
+  toonVenster(p.naam, [el('label', {}, 'Koppel alle transacties aan', k),
+    el('div', { className: 'rijknop' }, knop('Terug', terug), knop('Bewaren', () => { koppel(id, k.value); terug(); }, 'hoofd')),
+    el('div', { className: 'blok' }, el('h3', {}, keer(txs.length, 'transactie', 'transacties')), el('p', { className: 'zacht' }, 'Hoort één transactie ergens anders bij? Kies dat dan hier. Dat wordt direct bewaard.'),
+      ...txs.slice(0, max).map(x => {
+        const u = kiesDoel(x.o, 'Zoals hierboven', `Uitzondering voor ${toonDatum(x.d)}, ${afBij(x.c)}`), i = ing.tx.indexOf(x);
+        u.onchange = () => { const b = structuredClone(ing); if (u.value) b.tx[i].o = u.value; else delete b.tx[i].o; bewaarIng(b); };
+        return el('div', { className: 'vraag' }, regel2(toonDatum(x.d), afBij(x.c)), u);
+      }), txs.length > max ? knop(`Toon meer (nog ${txs.length - max})`, () => partijVenster(id, terug, max + 100)) : null)]);
+}
+function verschil(type, begroot, echt, kort) {
+  const v = echt - begroot, inkomen = type === 'inkomen';
+  if (!v) return ['Gelijk aan begroot', ''];
+  return [`${euro(Math.abs(v))} ${v > 0 ? 'meer' : 'minder'}${kort ? '' : inkomen ? ' ontvangen' : ' uitgegeven'}`, inkomen === v < 0 ? 'rood' : ''];
+}
+function doelVenster(doel, titel, type, begroot) {
+  const w = werkelijk(), gem = w.gem(doel), terug = () => doelVenster(doel, titel, type, begroot);
+  const ms = [...new Set([...w.vol, ...ing.tx.map(x => x.d.slice(0, 7))])].sort().reverse().slice(0, 24);
+  const ids = new Set(ing.tx.filter(x => w.doelVan(x) === doel).map(x => x.p));
+  toonVenster(titel, [
+    el('div', { className: 'blok' }, type ? regel2('Begroot', euro(begroot)) : null, regel2('Werkelijk per maand', gem === null ? '–' : euro(gem)), type && gem !== null ? regel2('Verschil', ...verschil(type, begroot, gem, true)) : null,
+      el('p', { className: 'zacht' }, w.vol.length ? `Gemiddelde van ${keer(w.vol.length, 'volledige maand', 'volledige maanden')}.` : 'Er is nog geen volledige maand.')),
+    el('div', { className: 'blok' }, el('h3', {}, 'Per maand'), el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Maand'), el('th', {}, 'Werkelijk'), type ? el('th', {}, 'Verschil') : null)), el('tbody', {}, ...ms.map(m => {
+      const c = w.maand(doel, m), vol = w.vol.includes(m);
+      return el('tr', {}, el('td', {}, toonMaand(m), vol ? null : el('small', { className: 'zacht' }, 'niet volledig, telt niet mee')), el('td', { className: 'bedrag' }, euro(c)), type ? el('td', { className: 'zacht' }, vol ? verschil(type, begroot, c, true)[0] : '–') : null);
+    })))),
+    ids.size ? el('div', { className: 'blok' }, el('h3', {}, 'Tegenpartijen'), ...ing.partijen.filter(p => ids.has(p.id)).map(p => el('div', { className: 'r2' }, el('span', {}, p.naam), knop('Wijzigen', () => partijVenster(p.id, terug), '', { 'aria-label': p.naam + ' wijzigen' })))) : null].filter(Boolean));
+}
+function tekenWerkelijk() {
+  if (!ing.periodes.length && !ing.tx.length) return $('werkelijk').replaceChildren(el('div', { className: 'blok' }, el('h3', {}, 'Vergelijk je begroting met de werkelijkheid'),
+    el('p', { className: 'zacht' }, 'Importeer je af- en bijschrijvingen van Mijn ING. Alles blijft op dit toestel.'), el('div', { className: 'rijknop' }, knop('ING-bestand importeren', kiesIng, 'hoofd'))));
+  const w = werkelijk(), bedr = c => c === null ? '–' : euro(c), gemSom = ps => w.vol.length ? ps.reduce((s, p) => s + w.gem(p.id), 0) : null;
+  const drie = (type, begroot, echt) => { const v = echt === null ? ['–', ''] : verschil(type, begroot, echt);
+    return el('span', { className: 'drie' }, ...[['Begroot', euro(begroot)], ['Werkelijk per maand', bedr(echt)], ['Verschil', ...v]].map(([a, b, s = '']) => el('span', {}, el('span', { className: 'zacht' }, a), el('span', { className: 'bedrag ' + s }, b)))); };
+  const eind = ing.periodes.reduce((a, p) => p[2] > a ? p[2] : a, ''), gaten = w.vol.length && w.vol.some((m, i) => i && maandErna(w.vol[i - 1]) !== m);
+  $('werkelijk').replaceChildren(
+    el('p', { className: 'zacht uitlegw' }, w.vol.length ? `Gemiddelde van ${keer(w.vol.length, 'volledige maand', 'volledige maanden')}: ${gaten ? w.vol.map(toonMaand).join(', ') : w.vol.length > 1 ? `${toonMaand(w.vol[0])} t/m ${toonMaand(w.vol.at(-1))}` : toonMaand(w.vol[0])}.` : 'Er is nog geen volledige maand, dus nog geen gemiddelde. Importeer een bestand van de eerste tot en met de laatste dag van een maand.', ...(eind ? [' Bijgewerkt t/m ', el('span', { className: 'bedrag' }, toonDatum(eind)), '.'] : [])),
+    ...(w.indelen.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `Nog indelen: ${w.indelen.length}`), el('p', { className: 'zacht' }, 'Deze bedragen tellen nog nergens mee.')), knop('Indelen', () => indelenVenster()))] : []),
+    el('div', { className: 'kaarten' }, ...TYPES.map(([type, titel]) => el('section', { className: 'kaart', 'data-type': type },
+      el('h2', {}, titel), el('div', { className: 'pst' }, drie(type, somGroepen(data[type]), gemSom(data[type].flatMap(g => g.posten)))),
+      ...data[type].flatMap(g => { const o = open.has(g.id); return [
+        el('button', { type: 'button', className: 'rij groep', 'aria-expanded': String(o), 'data-f': g.id, onclick: () => { o ? open.delete(g.id) : open.add(g.id); teken(); } }, pijl(), el('span', {}, g.naam), el('span', { className: 'bedrag' }, bedr(gemSom(g.posten)))),
+        ...(o ? g.posten.map(p => el('button', { type: 'button', className: 'pst knoppost', 'data-f': p.id, onclick: () => doelVenster(p.id, p.naam, type, p.centen) }, el('b', {}, p.naam), drie(type, p.centen, w.gem(p.id)))) : [])]; }))),
+      el('section', { className: 'kaart', 'data-type': 'sparen' }, el('h2', {}, el('span', {}, 'Sparen'), el('span', { className: 'bedrag' }, bedr(w.gem(SPAREN)))),
+        el('div', { className: 'pst zacht' }, 'Gemiddeld per maand naar je spaarrekeningen, min wat je terughaalde. Telt niet als uitgave.'), el('div', { className: 'voet' }, knop('Bekijk per maand', () => doelVenster(SPAREN, 'Sparen'))))),
+    el('div', { className: 'onder' }, knop('ING-bestand importeren', kiesIng), ing.partijen.some(p => p.doel === EIGEN) ? knop('Eigen rekeningen', () => doelVenster(EIGEN, 'Eigen rekeningen')) : null));
+}
+function wisIngVenster() {
+  toonVenster('ING-transacties wissen?', [el('p', {}, 'Alle transacties en koppelingen verdwijnen van dit toestel. Je begroting blijft staan. Dit kun je niet ongedaan maken.'),
+    el('div', { className: 'stapel' }, knop('Eerst een back-up maken', exporteer)), el('div', { className: 'rijknop' }, knop('Transacties wissen', () => {
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith(SLEUTEL_ING)) localStorage.removeItem(k); } catch { sluit(); return meldOpslag('Wissen is niet gelukt.'); }
+      ing = leegIng(); sluit(); teken(); bericht('De ING-transacties zijn gewist.');
     }, 'gevaar'))]);
 }
 
@@ -459,8 +856,10 @@ $('startImport').onclick = () => importVenster();
 $('startLeeg').onclick = () => { data = leeg(); bewaar(); };
 $('delen').onclick = deelVenster;
 $('menu').onclick = menuVenster;
-addEventListener('storage', e => { if (e.key === SLEUTEL || e.key === null) { verbergToast(); laad(); if (!data && venster.open) sluit(); teken(); } });
-laad(); teken();
+$('tabB').onclick = () => { weergave = 'begroting'; teken(); };
+$('tabW').onclick = () => { weergave = 'werkelijk'; teken(); };
+addEventListener('storage', e => { if (e.key === SLEUTEL || e.key === SLEUTEL_ING || e.key === null) { verbergToast(); laad(); laadIng(); if (!data && venster.open) sluit(); teken(); } });
+laad(); laadIng(); teken();
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // Android zet een open app soms alleen terug op het scherm. Kijk dan ook of er een nieuwe versie is.

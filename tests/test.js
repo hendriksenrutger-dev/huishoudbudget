@@ -84,7 +84,7 @@ let ok = 0, mis = 0;
   await test('import toont totalen, vraagt bevestiging en vervangt pas daarna', async () => {
     const p = await vol(); assert.strictEqual(await over(p), '€ 349,50'); // 1000,10 - 450,30 - 200,30
     await importeer(p, { versie: 1, secties: [{ type: 'inkomen', groepen: [{ naam: 'Voorbeeld', posten: [{ naam: 'Voorbeeldpost', bedrag: 100.50 }] }] }] });
-    const t = await p.textContent('dialog'); assert.match(t, /100,50/); assert.match(t, /vervangt alle gegevens/);
+    const t = await p.textContent('dialog'); assert.match(t, /100,50/); assert.match(t, /vervangt je hele begroting/);
     await p.keyboard.press('Escape'); assert.strictEqual(await over(p), '€ 349,50');
     await p.click('#menu'); await p.click('dialog >> text=Gegevens importeren');
     await p.setInputFiles('#bestand', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('\ufeff{"versie":1,"secties":[{"type":"vast","groepen":[]}]}') });
