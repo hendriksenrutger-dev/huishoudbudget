@@ -22,6 +22,12 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 - Een back-up met transacties heeft naast `secties` een onderdeel `ing`.
 - Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt.
 
+## Creditcard en spaargeld
+
+- Een post mag een `jaarbedrag` hebben; het bedrag per maand is dat gedeeld door twaalf. Spaardoelen staan in `"spaardoelen":[{"naam":"Voorbeeld","jaarbedrag":1200}]` en tellen niet mee in "Nog niet bestemd".
+- Een creditcardaflossing is een verrekening: je verdeelt hem óf je voert losse aankopen in, nooit allebei. Het onverdeelde deel telt mee bij Flexibele lasten.
+- Een opname van de spaarrekening is geen inkomen. Per spaardoel en jaar komt alleen het deel boven de gekoppelde opnames uit het maandbudget.
+
 ## Nieuwe versie
 
 Verhoog `VERSIE` in `index.html`. Daaraan ziet een app die nog openstaat dat er iets nieuws is. De cachenaam in `sw.js` hoeft daarvoor niet te veranderen.
@@ -30,4 +36,4 @@ De opslag en caches gebruiken de prefix `huishoudbudget-`. Verwijder nooit iets 
 
 ## Testen
 
-Met Node en Playwright: `node tests/test.js` en `node tests/test-ing.js`. De CSV's in de test zijn verzonnen en bestaan alleen in het geheugen.
+Met Node en Playwright: `node tests/test.js`, `node tests/test-ing.js` en `node tests/test-creditcard.js`. De CSV's in de test zijn verzonnen en bestaan alleen in het geheugen.
