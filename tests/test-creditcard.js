@@ -27,15 +27,15 @@ let ok = 0, mis = 0;
     const p = await c.newPage(); await p.goto(basis + '/huishoudbudget/'); return p;
   };
   const json = async (p, t) => {
-    if (await p.locator('#startImport').isVisible()) await p.click('#startImport'); else { await p.click('#menu'); await p.click('dialog >> text=Gegevens importeren'); }
+    if (await p.locator('#startImport').isVisible()) await p.click('#startImport'); else { await p.click('#menu'); await p.click('dialog >> text=Back-up terugzetten'); }
     await p.setInputFiles('#bestand', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(typeof t === 'string' ? t : JSON.stringify(t)) }); await p.waitForSelector('text=Klopt dit?'); const s = await p.textContent('dialog'); await p.locator('dialog .hoofd').click(); return s;
   };
   const laad = async (p, rijen, van, tot) => { await p.click('#menu'); await p.click('dialog >> text=ING-bestand importeren'); await p.setInputFiles('#csv', { name: 'v.csv', mimeType: 'text/csv', buffer: Buffer.from(csv(rijen)) }); await p.fill('#van', van); await p.fill('#tot', tot); await p.locator('dialog .rijknop .hoofd').click(); await p.waitForSelector('dialog', { state: 'hidden' }); };
   const vol = async (o) => { const p = await leeg(o); await json(p, BUDGET); await laad(p, RIJEN, '2025-01-01', '2025-02-28'); return p; };
   const gem = (p, n) => p.evaluate(n => werkelijk().gem(id(n)), n);
   const hulp = p => p.evaluate(() => { window.id = n => n.startsWith('~') ? n : alleGroepen().flatMap(g => g.groep.posten).find(x => x.naam === n).id; window.link = (naam, doel) => koppel(ing.partijen.find(q => q.naam === naam).id, id(doel)); });
-  const totaal = async p => (await p.textContent('#werkelijk [data-type=flexibel] h2')).replace(/\u00a0/g, ' ');
-  const naarDoel = async p => { await p.click('#tabB'); await p.click('#begroting >> text=Vrije tijd'); await p.click('.post >> text=Vakantie'); await p.selectOption('#groep', '~doelen'); await p.click('dialog >> text=Per jaar'); await p.click('text=Bewaren'); await p.click('#tabW'); };
+  const totaal = async p => (await p.textContent('[data-overzicht]')).replace(/\u00a0/g, ' ');
+  const naarDoel = async p => { await p.click('#menu'); await p.click('dialog >> text=Posten beheren'); await p.click('[data-groep="Vrije tijd"] summary'); await p.click('dialog >> text=Vakantie'); await p.selectOption('#groep', '~doelen'); await p.click('text=Bewaren'); await p.waitForSelector('text=Tik op een post'); await p.click('dialog >> text=Sluiten'); };
   const test = async (naam, f) => { try { await f(); ok++; console.log('goed  ' + naam); } catch (e) { mis++; console.log('FOUT  ' + naam + '\n      ' + e.message.split('\n').slice(0, 14).join('\n      ')); } };
   const T = p => p.textContent('dialog').then(t => t.replace(/\u00a0/g, ' '));
 
@@ -77,23 +77,20 @@ let ok = 0, mis = 0;
     await p.click('dialog >> text=+ Aankoop'); await p.fill('#datum', '2025-02-01'); await p.fill('#naam', 'X'); await p.fill('#bedrag', '30'); await p.check('input[type=checkbox]'); await p.selectOption('#post', '~rente'); await p.click('text=Bewaren');
     assert.deepStrictEqual(await p.evaluate(() => { const t = ing.tx.find(x => x.a), w = werkelijk(); return [t.v === undefined, t.a[0].c, w.maand('~rente', '2025-02'), w.maand('~kaartrest', '2025-02')]; }), [true, -3000, -3000, 30500]);
   });
-  await test('jaarbedrag: omrekenen, bewaren en als spaardoel buiten "Nog niet bestemd"', async () => {
-    const p = await leeg(); await json(p, BUDGET); assert.match(await p.textContent('#over'), /1\.700,00/); await p.click('text=Vrije tijd'); await p.click('.post >> text=Vakantie');
-    await p.click('dialog >> text=Per jaar'); assert.strictEqual(await p.inputValue('#bedrag'), '2.400,00'); await p.fill('#bedrag', '1000'); assert.match(await T(p), /€ 83,33 per maand/); await p.click('text=Bewaren'); assert.match(await p.textContent('#over'), /1\.816,67/);
-    await p.click('.post >> text=Vakantie'); assert.strictEqual(await p.inputValue('#bedrag'), '1.000,00'); await p.selectOption('#groep', '~doelen'); assert.match(await T(p), /telt niet mee in je maandbudget/); await p.click('text=Bewaren');
-    assert.match(await p.textContent('#over'), /1\.900,00/); assert.match((await p.textContent('#begroting [data-type=doelen]')).replace(/\u00a0/g, ' '), /VakantiePer jaar€ 1\.000,00Dat is per maand€ 83,33/);
-    const j = await p.evaluate(() => naarJson(data)); assert.deepStrictEqual(JSON.parse(j).spaardoelen, [{ naam: 'Vakantie', jaarbedrag: 1000 }]);
-    const q = await leeg(); assert.match(await json(q, j), /1 spaardoel buiten/); assert.strictEqual(await q.evaluate(() => naarJson(data)), j); assert.match(await q.evaluate(() => deelTekst(data)), /Van spaargeld, buiten het maandbudget\*\n• Vakantie: € 1\.000,00 per jaar/);
+  await test('spaardoel: oud jaarbedrag blijft in de back-up en een nieuw doel blijft een doel', async () => {
+    const p = await leeg(); await json(p, BUDGET); await naarDoel(p); const j = await p.evaluate(() => naarJson(data)); assert.deepStrictEqual(JSON.parse(j).spaardoelen, [{ naam: 'Vakantie', jaarbedrag: 2400 }]);
+    const q = await leeg(); assert.match(await json(q, j), /1 spaardoel/); assert.strictEqual(await q.evaluate(() => naarJson(data)), j);
     assert.match(await json(q, BUDGET), /Je spaardoelen blijven staan/); assert.strictEqual(await q.evaluate(() => data.doelen.posten.length), 1);
-    await q.click('#begroting [data-type=doelen] button >> text=Vakantie'); await q.click('dialog >> text=Verwijderen'); assert.strictEqual(await q.evaluate(() => data.doelen.posten.length), 0); await q.click('text=Ongedaan maken'); assert.strictEqual(await q.evaluate(() => data.doelen.posten.length), 1);
+    await q.evaluate(() => postVenster('~doelen', null, sparenVenster)); await q.fill('#naam', 'Vakantie'); await q.click('text=Bewaren'); await q.reload(); assert.strictEqual(await q.evaluate(() => data.doelen.posten.filter(x => x.naam === 'Vakantie').length), 2);
+    await q.evaluate(() => postVenster('~doelen', data.doelen.posten[0].id)); await q.click('dialog >> text=Verwijderen'); assert.strictEqual(await q.evaluate(() => data.doelen.posten.length), 1); await q.click('text=Ongedaan maken'); assert.strictEqual(await q.evaluate(() => data.doelen.posten.length), 2);
   });
   await test('vakantie van spaargeld: opname is geen inkomen, tekort komt uit het maandbudget', async () => {
     const p = await vol(); await hulp(p); await p.evaluate(() => link('Verzincamping', 'Vakantie')); assert.strictEqual(await gem(p, 'Vakantie'), 13000);
     await naarDoel(p); await hulp(p); assert.strictEqual(await gem(p, 'Vakantie'), 13000); // de koppeling blijft na verplaatsen
     const tekort = () => p.evaluate(() => { const w = werkelijk(), j = w.jaar(id('Vakantie'), 2025); return [j.uit, j.spaargeld, j.tekort, w.maand('~tekort|' + id('Vakantie'), '2025-01'), w.maand('~tekort|' + id('Vakantie'), '2025-02')]; });
-    assert.deepStrictEqual(await tekort(), [26000, 0, 26000, 0, 26000]); assert.match(await p.textContent('#werkelijk [data-type=flexibel]'), /Vakantie, niet uit spaargeld/);
+    assert.deepStrictEqual(await tekort(), [26000, 0, 26000, 0, 26000]); assert.match(await p.textContent('[data-lijst=Uitgaven]'), /Vakantie, niet uit spaargeld/);
     await p.evaluate(() => { const i = ing.tx.findIndex(x => x.d === '2025-01-28'); wijzigTx(i, ing.tx[i].h, t => { t.v = [[id('Vakantie'), 40000]]; }); });
-    await p.click('text=Opnames koppelen (1)'); const o = p.locator('[data-opname]'); assert.strictEqual(await o.count(), 1); await o.locator('select').first().selectOption({ label: 'Vakantie' }); await o.locator('text=Koppelen').click(); await p.click('dialog >> text=Sluiten');
+    await p.click('text=/^Sparen$/'); assert.match(await T(p), /Vakantie, 2025Uitgegeven € 660,00, van spaargeld € 0,00/); await p.click('text=Opnames koppelen aan een doel'); const o = p.locator('[data-opname]'); assert.strictEqual(await o.count(), 1); await o.locator('select').first().selectOption({ label: 'Vakantie' }); await o.locator('text=Koppelen').click(); await p.click('dialog >> text=Sluiten');
     assert.deepStrictEqual(await tekort(), [66000, 50000, 16000, 0, 16000]); // 400 en 260 uitgegeven, 500 opgenomen
     assert.strictEqual(await p.evaluate(() => werkelijk().regels.filter(r => r.doel && data.inkomen[0].posten.some(q => q.id === r.doel)).length), 0);
     assert.match(await totaal(p), /€ 338,75/); // (240 + 2,50 onverdeeld en kosten in januari, 160 tekort + 275 onverdeeld in februari) / 2
@@ -107,7 +104,7 @@ let ok = 0, mis = 0;
   await test('sparen per jaar: gespaard, opgenomen en netto', async () => {
     const p = await vol(); await laad(p, [rij('20241220', 'Oranje Spaarrekening', 'Af', '50,00', 'Naar Oranje spaarrekening')], '2024-12-01', '2024-12-31');
     assert.deepStrictEqual(await p.evaluate(() => [spaarJaar(2025), spaarJaar(2024)]), [{ gespaard: 30000, opgenomen: 50000, netto: -20000 }, { gespaard: 5000, opgenomen: 0, netto: 5000 }]);
-    await p.click('text=Bekijk per jaar'); const t = (await p.textContent('[data-jaar="2025"]')).replace(/\u00a0/g, ' '); assert.match(t, /01-01-2025 t\/m 28-02-2025, 2 van 12/); assert.match(t, /Gespaard€ 300,00Van spaargeld opgenomen€ 500,00Netto gespaard-€ 200,00/);
+    await p.click('text=/^Sparen$/'); const t = (await p.textContent('[data-jaar="2025"]')).replace(/\u00a0/g, ' '); assert.match(t, /01-01-2025 t\/m 28-02-2025, 2 van 12/); assert.match(t, /Gespaard€ 300,00Van spaargeld opgenomen€ 500,00Netto gespaard-€ 200,00/);
   });
   await test('back-up met verdeling, aankopen en opnames gaat heen en terug', async () => {
     const p = await vol(); await naarDoel(p); await hulp(p); const b = await p.evaluate(() => {
@@ -121,8 +118,8 @@ let ok = 0, mis = 0;
     const p = await vol(); await p.evaluate(() => {
       const d = JSON.parse(localStorage['huishoudbudget-gegevens']); delete d.doelen; localStorage['huishoudbudget-gegevens'] = JSON.stringify(d);
       const b = JSON.parse(localStorage['huishoudbudget-ing']); for (const q of b.partijen) if (/Creditcard/.test(q.naam)) { q.sleutel = '|ing creditcard'; q.doel = null; } for (const q of b.partijen) q.twijfel = false; localStorage['huishoudbudget-ing'] = JSON.stringify(b); });
-    await p.reload(); await p.click('#tabW'); await hulp(p); assert.strictEqual(await p.evaluate(() => ing.tx.length + '|' + data.doelen.posten.length), '7|0');
-    await p.click('#werkelijk >> text=Indelen >> nth=-1'); await p.locator('.blok:has-text("aflossing van je creditcard?") >> text=Ja, aflossing').click(); assert.strictEqual(await gem(p, '~kaartrest'), 45750); await p.click('dialog >> text=Sluiten');
+    await p.reload(); await hulp(p); assert.strictEqual(await p.evaluate(() => ing.tx.length + '|' + data.doelen.posten.length), '7|0');
+    await p.click('text=/^Nakijken$/'); assert.match(await T(p), /ING Creditcard€ 915,00 af in 2 keerDe naam of omschrijving verwijst naar een creditcard/); await p.click('[data-kies="Aflossing creditcard"]'); assert.strictEqual(await gem(p, '~kaartrest'), 45750); await p.click('dialog >> text=Sluiten');
     await laad(p, [rij('20250328', 'ING Creditcard', 'Af', '10,00', 'Aflossing')], '2025-03-01', '2025-03-31'); assert.strictEqual(await p.evaluate(() => ing.partijen.filter(q => /Creditcard/.test(q.naam)).length), 1);
   });
   const ZONDER = structuredClone(BUDGET); ZONDER.secties[2].groepen[0].posten.pop();
@@ -139,7 +136,7 @@ let ok = 0, mis = 0;
   await test('Vakantie bij een losse aankoop; leeg spaardoel uit 1.5.0 wordt een gewone post', async () => {
     const p = await leeg(); await json(p, ZONDER); await laad(p, RIJEN, '2025-01-01', '2025-02-28'); await hulp(p);
     await p.click('text=Creditcard, nog verdelen'); await p.locator('[data-aflossing="2025-02-27"] button').click(); await p.click('text=Aankopen invoeren'); await p.click('dialog >> text=+ Aankoop'); await p.fill('#datum', '2025-02-01'); await p.fill('#naam', 'Verzinhotel'); await p.fill('#bedrag', '80'); await p.selectOption('#post', { label: 'Vakantie' }); await p.click('text=Bewaren'); assert.match(await T(p), /VerzinhotelVakantie/); assert.strictEqual(await gem(p, 'Vakantie'), 4000);
-    await p.evaluate(() => { const g = data.flexibel[0], q = g.posten.pop(); data.doelen.posten.push({ ...q, jaar: 0 }); bewaar(); }); await p.reload(); await hulp(p);
+    await p.evaluate(() => { const g = data.flexibel[0], q = g.posten.pop(); data.doelen.posten.push({ ...q, jaar: 0 }); bewaar(); delete data.doelen.m; localStorage[SLEUTEL] = JSON.stringify(data); }); await p.reload(); await hulp(p);
     assert.deepStrictEqual(await p.evaluate(() => [data.doelen.posten.length, data.flexibel[0].posten.map(q => q.naam).join(), JSON.parse(localStorage[SLEUTEL]).doelen.posten.length]), [0, 'Kleding,Vakantie', 0]); assert.strictEqual(await gem(p, 'Vakantie'), 4000);
   });
   await test('overzicht: inkomen, uitgaven en over; sparen is geen uitgave en telt niet als inkomen', async () => {
@@ -159,7 +156,6 @@ let ok = 0, mis = 0;
       const kijk = async waar => { assert.deepStrictEqual(await p.evaluate(() => { const d = document.querySelector('dialog'); return { breed: document.documentElement.scrollWidth - innerWidth, dialoog: d.open ? d.scrollWidth - d.clientWidth : 0, klein: [...document.querySelectorAll('button,select,input:not([type=checkbox])')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 43.9).map(b => b.textContent) }; }), { breed: 0, dialoog: 0, klein: [] }, waar + width); if (process.env.FOTO && (width === 390 || width === 1180)) await p.screenshot({ path: `${process.env.FOTO}/cc-${width}-${waar}.png`, fullPage: waar === 'werkelijk' }); };
       const dicht = () => p.evaluate(() => sluit());
       await kijk('werkelijk'); for (const [w, f] of [['kaart', () => creditcardVenster()], ['verdelen', () => { const i = ing.tx.findIndex(x => x.v); aflossingVenster(i, ing.tx[i].h); }], ['aankopen', () => { const i = ing.tx.findIndex(x => x.a); aflossingVenster(i, ing.tx[i].h); }], ['aankoop', () => { const i = ing.tx.findIndex(x => x.a); aankoopVenster(i, ing.tx[i].h, 0); }], ['doel', () => spaardoelVenster(id('Vakantie'))], ['opname', () => opnameVenster()], ['sparen', () => sparenVenster()], ['overzicht', () => overzichtVenster()], ['post', () => postVenster('~doelen', id('Vakantie'))]]) { await p.evaluate(f); await p.waitForTimeout(60); assert.ok((await T(p)).length > 30, 'leeg venster: ' + w); await kijk(w); await p.evaluate(() => { sluit(); menuVenster(); }); await p.waitForTimeout(30); assert.match(await T(p), /^Menu/); await dicht(); }
-      await p.click('#tabB'); await kijk('begroting');
     }));
   });
   await test('geen scriptfouten en geen extern verkeer', async () => assert.deepStrictEqual(fouten, []));
