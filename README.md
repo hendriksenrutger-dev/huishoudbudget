@@ -27,6 +27,7 @@ De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het to
 
 ## Creditcard en spaargeld
 
+- Het overzicht bij Werkelijk toont inkomen min uitgaven. Sparen is geen uitgave en staat apart.
 - Een post mag een `jaarbedrag` hebben; het bedrag per maand is dat gedeeld door twaalf. Spaardoelen staan in `"spaardoelen":[{"naam":"Voorbeeld","jaarbedrag":1200}]` en tellen niet mee in "Nog niet bestemd".
 - Een creditcardaflossing is een verrekening: je verdeelt hem óf je voert losse aankopen in, nooit allebei. Het onverdeelde deel telt mee bij Flexibele lasten.
 - Een opname van de spaarrekening is geen inkomen. Per spaardoel en jaar komt alleen het deel boven de gekoppelde opnames uit het maandbudget.

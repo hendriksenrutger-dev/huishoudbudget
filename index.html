@@ -98,6 +98,7 @@ dialog p{margin-top:10px}
 .aankoop{padding-inline:0}.aankoop small{display:block}
 .vink small{display:block;font-weight:400}.kop{margin-top:20px}.kop p{margin-top:4px}
 summary{display:block;min-height:44px;cursor:pointer;padding-right:28px;position:relative;list-style:none}summary::-webkit-details-marker{display:none}summary span{display:block}summary::after{content:'';position:absolute;right:6px;top:14px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{top:19px;transform:rotate(225deg)}
+.blok>h2{font-size:18px}.totaal{font-size:18px}
 .r2 .vink{flex:1;min-width:0}.vast{position:sticky;top:0;background:var(--kaart);padding-block:6px;z-index:1}
 .vink{display:flex;align-items:center;gap:12px;min-height:44px}.vink input{width:24px;height:24px;flex:none}
 .regel{display:block}.jaren{flex-wrap:wrap}.voet.duo{margin:0;flex-wrap:wrap}.melding .knop{color:var(--ink)}
@@ -136,7 +137,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.6.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.7.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -1272,6 +1273,20 @@ function spaardoelVenster(id, j) {
     partijBlok(new Set(ing.tx.filter(x => w.doelVan(x) === id).map(x => x.p)), terug)].filter(Boolean));
 }
 const open_nog = w => { const af = w.indelen.reduce((s, i) => s + Math.min(i.c, 0), 0), bij = w.indelen.reduce((s, i) => s + Math.max(i.c, 0), 0); return [bij ? `${euro(bij)} bij` : '', af ? `${euro(-af)} af` : ''].filter(Boolean).join(' en ') || 'Een deel'; };
+// Totalen: haal(doel) geeft het bedrag, per maand of gemiddeld. Sparen is geen uitgave en staat daarom apart.
+function overzicht(w, haal) {
+  const som = ids => ids.reduce((s, id) => s + haal(id), 0), van = type => som(data[type].flatMap(g => g.posten.map(p => p.id))), doelen = data.doelen.posten.map(p => p.id);
+  const inkomen = van('inkomen'), tekort = som(doelen.map(id => TEKORT + id)), uitgaven = van('vast') + van('flexibel') + haal(RENTE) + haal(KAARTREST) + tekort;
+  const over = inkomen - uitgaven, gespaard = haal(SPAREN), gedekt = som(doelen) - tekort; // gedekt: uitgaven die een spaardoel betaalde
+  return { inkomen, uitgaven, over, gespaard, gedekt, rest: over - gespaard - gedekt };
+}
+const overzichtRegels = o => [regel2('Inkomen', euro(o.inkomen)), regel2('Uitgaven', euro(o.uitgaven)), el('div', { className: 'r2 totaal' }, el('b', {}, o.over < 0 ? 'Tekort' : 'Over'), el('b', { className: 'bedrag ' + (o.over < 0 ? 'rood' : '') }, euro(Math.abs(o.over)))),
+  o.gespaard < 0 ? regel2('Van spaarrekening gehaald', euro(-o.gespaard)) : regel2('Naar spaarrekening', euro(o.gespaard)), o.gedekt ? regel2('Betaald van spaardoelen', euro(o.gedekt)) : null, regel2('Blijft over na sparen', euro(o.rest), o.rest < 0 ? 'rood' : '')];
+function overzichtVenster() {
+  const w = werkelijk(), ms = [...new Set([...w.vol, ...ing.tx.map(x => x.d.slice(0, 7))])].sort().reverse().slice(0, 24);
+  toonVenster('Overzicht per maand', [el('p', { className: 'zacht' }, 'Sparen telt niet als uitgave. Een maand kan schommelen, bijvoorbeeld door vakantiegeld of een jaarrekening.'),
+    ...ms.map(m => el('div', { className: 'blok', 'data-maand': m }, el('h3', {}, toonMaand(m)), w.vol.includes(m) ? null : el('p', { className: 'zacht' }, 'Niet volledig, telt niet mee in het gemiddelde.'), ...overzichtRegels(overzicht(w, d => w.maand(d, m)))))]);
+}
 function tekenWerkelijk() {
   if (!ing.periodes.length && !ing.tx.length) return $('werkelijk').replaceChildren(el('div', { className: 'blok' }, el('h3', {}, 'Vergelijk je begroting met de werkelijkheid'),
     el('p', { className: 'zacht' }, 'Importeer je af- en bijschrijvingen van Mijn ING. Alles blijft op dit toestel.'), el('div', { className: 'rijknop' }, knop('ING-bestand importeren', kiesIng, 'hoofd'))));
@@ -1288,6 +1303,8 @@ function tekenWerkelijk() {
   $('werkelijk').replaceChildren(
     el('p', { className: 'zacht uitlegw' }, w.vol.length ? `Gemiddelde van ${keer(w.vol.length, 'volledige maand', 'volledige maanden')}: ${gaten ? w.vol.map(toonMaand).join(', ') : w.vol.length > 1 ? `${toonMaand(w.vol[0])} t/m ${toonMaand(w.vol.at(-1))}` : toonMaand(w.vol[0])}.` : 'Er is nog geen volledige maand, dus nog geen gemiddelde. Importeer een bestand van de eerste tot en met de laatste dag van een maand.', ...(eind ? [' Bijgewerkt t/m ', el('span', { className: 'bedrag' }, toonDatum(eind)), '.'] : [])),
     ...(w.indelen.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `Nog indelen: ${keer(w.indelen.length, 'naam', 'namen')}`), el('p', { className: 'zacht' }, `Je bestand is ingelezen: ${keer(ing.tx.length, 'transactie', 'transacties')}. ${open_nog(w)} telt nog nergens mee.${raad ? ` De app heeft voor ${keer(raad, 'naam', 'namen')} een voorstel.` : ''}`)), knop('Indelen', () => indelenVenster(), 'hoofd'))] : []),
+    ...(w.vol.length ? [el('section', { className: 'blok', 'data-overzicht': '' }, el('h2', {}, 'Overzicht'), el('p', { className: 'zacht' }, 'Gemiddeld per maand'), ...overzichtRegels(overzicht(w, w.gem)),
+      w.indelen.length ? el('p', { className: 'zacht' }, `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`) : null, el('div', { className: 'duo' }, knop('Bekijk per maand', overzichtVenster)))] : []),
     ...(fout_.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `Mogelijk verkeerd ingedeeld: ${keer(fout_.length, 'naam', 'namen')}`), el('p', { className: 'zacht' }, 'Bijvoorbeeld een restaurant bij Boodschappen.')), knop('Bekijken', andersVenster, 'hoofd'))] : []),
     el('div', { className: 'kaarten' }, ...TYPES.map(([type, titel]) => el('section', { className: 'kaart', 'data-type': type },
       el('h2', {}, el('span', {}, titel, el('small', { className: 'zacht' }, 'Gemiddeld per maand')), el('span', { className: 'bedrag' }, kort(gemSom([...data[type].flatMap(ids), ...(type === 'flexibel' ? extra : [])])))),
