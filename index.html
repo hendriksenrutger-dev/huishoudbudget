@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Beveiliging: de browser blokkeert elk contact met andere websites. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161a" media="(prefers-color-scheme: dark)">
+<title>Huishoudbudget</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f3f5f7;--kaart:#fff;--ink:#17202a;--zacht:#55616e;--rand:#dfe4e9;--veld:#6b7783;--vast:#3467b8;--flex:#d9822b;--over:#1f9e86;--rood:#b3261e;--focus:#3467b8}
+@media(prefers-color-scheme:dark){:root{--bg:#12161a;--kaart:#1c2126;--ink:#eef2f5;--zacht:#a5b0ba;--rand:#303840;--veld:#7d8893;--vast:#5b8fe0;--flex:#cf7a2a;--over:#1f9e86;--rood:#ff8a80;--focus:#8fb6f5}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,Roboto,sans-serif;overflow-wrap:anywhere}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 120px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.knop{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--rand);background:var(--kaart);font-weight:600;font-size:15px}
+.hoofd{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gevaar,.rood{color:var(--rood)}
+.bedrag{font-variant-numeric:tabular-nums;white-space:nowrap}
+.zacht{color:var(--zacht)}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+h1{font-size:18px}
+header div{display:flex;gap:8px}
+#kop{padding:14px 0 12px}
+#over{display:block;font-size:clamp(32px,12vw,50px);font-weight:700;line-height:1.15;letter-spacing:-.02em}
+#over.lang{font-size:clamp(22px,7.6vw,44px)}
+#uitleg{font-size:14px}
+#balk{display:flex;gap:2px;height:22px;position:relative;background:var(--rand);border-radius:4px}
+#balk i{border-radius:4px;flex-basis:0;min-width:0}
+#balk u{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-3px;background:var(--ink);outline:2px solid var(--bg)}
+#streep{font-size:14px;text-align:right;margin-top:8px}
+#legenda{display:flex;justify-content:space-between;gap:8px;margin:10px 0 18px;font-size:14px;color:var(--zacht)}
+#legenda b{display:block;font-size:17px;color:var(--ink)}
+#legenda b.rood{color:var(--rood)}
+#legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#kaarten{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.kaart{background:var(--kaart);border:1px solid var(--rand);border-radius:16px;overflow:hidden}
+.kaart h2{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;font-size:18px}
+.rij{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 16px;border:0;background:none;text-align:left}
+.rij:focus-visible{outline-offset:-3px}
+.rij span:first-of-type{flex:1;min-width:0}
+.groep{border-top:1px solid var(--rand);font-weight:600}
+.groep svg{flex:none;color:var(--zacht);transition:transform .15s}
+.groep[aria-expanded=true] svg{transform:rotate(90deg)}
+.post{padding-left:42px;font-size:15px}
+.acties{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px 42px}
+.leeg{padding:4px 16px 8px 42px;font-size:15px}
+.voet{border-top:1px solid var(--rand);padding:10px 16px 12px}
+#start{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:440px;margin:0 auto}
+#start h1{font-size:28px;line-height:1.2}
+#start .knop{min-height:52px;font-size:16px}
+.melding{border:2px solid var(--rood);border-radius:12px;padding:12px 14px;margin:8px 0;color:var(--rood);background:var(--kaart)}
+dialog{border:0;padding:0;background:var(--kaart);color:var(--ink);width:100%;max-width:560px;max-height:92dvh;overflow:auto;margin:auto auto 0;border-radius:22px 22px 0 0}
+dialog::backdrop{background:#0009}
+dialog form{padding:18px 16px 24px}
+.dkop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.dkop h2{font-size:20px}
+label,.label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input:not([type=file]),select,textarea{width:100%;min-height:50px;padding:10px 14px;border:1.5px solid var(--veld);border-radius:12px;background:var(--kaart);font-size:17px}
+textarea{min-height:150px;font-size:16px;resize:vertical}
+[aria-invalid=true]{border:2px solid var(--rood)!important}
+.fout{color:var(--rood);font-size:15px;margin-top:6px}
+.fout:empty{display:none}
+.plek{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.plek span{flex:1;min-width:90px}
+.knop:disabled{opacity:.45;cursor:default}
+.rijknop{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.rijknop .knop{flex:1;min-height:48px}
+.stapel{display:grid;gap:10px;margin-top:12px}
+.stapel .knop{min-height:52px;text-align:left}
+dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin:14px 0}
+dd{text-align:right;font-weight:600}
+dialog p{margin-top:10px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:calc(100% - 32px);max-width:520px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:0 6px;box-shadow:0 4px 20px #0005}
+#toast span{flex:1 1 190px;min-width:0;padding:6px 0}
+#toast button{min-height:44px;border:0;background:none;color:inherit;font-weight:700;padding:0 10px;text-decoration:underline}
+@media(min-width:760px){#kaarten{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.kaart h2{padding:14px 12px;font-size:16px;flex-wrap:wrap}.rij{padding-inline:12px}.post{padding-left:38px}.acties{padding-inline:12px}.voet{padding-inline:12px}.leeg{padding-inline:38px 12px}dialog{margin:auto;border-radius:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div id="opslagfout" class="melding" role="alert" hidden></div>
+  <section id="start" hidden>
+    <h1>Jullie budget per maand in één oogopslag</h1>
+    <p class="zacht">Alles blijft op dit toestel. Er wordt niets verstuurd.</p>
+    <button class="knop hoofd" id="startImport">Gegevens importeren</button>
+    <button class="knop" id="startLeeg">Zelf beginnen</button>
+  </section>
+  <div id="app" hidden>
+    <header><h1>Huishoudbudget</h1><div><button class="knop" id="delen">Delen</button><button class="knop" id="menu">Menu</button></div></header>
+    <section id="kop" aria-live="polite"><span class="zacht">Nog niet bestemd</span><strong id="over" class="bedrag"></strong><span id="uitleg" class="zacht"></span></section>
+    <div id="balk" role="img"></div>
+    <div id="streep" class="zacht" hidden>Streep = 100% van het inkomen</div>
+    <div id="legenda"></div>
+    <div id="kaarten"></div>
+  </div>
+</main>
+<dialog id="venster" aria-labelledby="vtitel"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const VERSIE = '1.0.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const SLEUTEL = 'huishoudbudget-gegevens';
+const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
+const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
+const $ = id => document.getElementById(id);
+
+/* ---------- Bedragen: altijd hele centen ---------- */
+function leesBedrag(tekst) {
+  const s = String(tekst).replace(/[\s\u00a0€]/g, '');
+  if (!s) return { fout: 'Vul een bedrag in. Dat mag ook 0 zijn.' };
+  if (/^[-−]/.test(s)) return { fout: 'Een bedrag kan niet negatief zijn.' };
+  let m, heel, dec;
+  if ((m = /^([1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(s))) [heel, dec] = [m[1].replace(/\./g, ''), m[2]];
+  else if ((m = /^([1-9]\d{0,2}(?:,\d{3})+|\d+)\.(\d{1,2})$/.exec(s))) [heel, dec] = [m[1].replace(/,/g, ''), m[2]];
+  else if (/^\d+[.,]\d{3,}$/.test(s)) return { fout: 'Gebruik hoogstens twee cijfers achter de komma.' };
+  else return { fout: 'Dit is geen geldig bedrag. Typ bijvoorbeeld 1.234,56.' };
+  const centen = Number(heel) * 100 + Number((dec || '').padEnd(2, '0'));
+  if (centen > MAX_CENTEN) return { fout: 'Dit bedrag is te groot.' };
+  return { centen };
+}
+const getal = n => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+const kaal = c => getal(Math.floor(Math.abs(c) / 100)) + ',' + String(Math.abs(c) % 100).padStart(2, '0');
+const euro = c => (c < 0 ? '-' : '') + '€\u00a0' + kaal(c);
+const somPosten = g => g.posten.reduce((s, p) => s + p.centen, 0);
+const somGroepen = gs => gs.reduce((s, g) => s + somPosten(g), 0);
+function totalen(d) {
+  const [inkomen, vast, flexibel] = TYPES.map(([t]) => somGroepen(d[t]));
+  return { inkomen, vast, flexibel, over: inkomen - vast - flexibel };
+}
+// Hele procenten van het inkomen die samen precies 100 zijn (een tekort telt negatief).
+function procenten(t) {
+  if (t.inkomen <= 0) return null;
+  const w = [t.vast, t.flexibel, t.over].map(c => { const p = Math.floor(c * 100 / t.inkomen); return { c, p, rest: c * 100 - p * t.inkomen }; });
+  let n = 100 - w.reduce((s, x) => s + x.p, 0);
+  for (const x of [...w].sort((a, b) => b.rest - a.rest)) if (n-- > 0) x.p++;
+  return w.map(x => x.p === 0 && x.c !== 0 ? '<1%' : getal(Math.abs(x.p)) + '%');
+}
+
+/* ---------- Gegevens ---------- */
+let teller = 0;
+const nieuwId = () => Date.now().toString(36) + '-' + (++teller) + '-' + Math.random().toString(36).slice(2, 8);
+const leeg = () => ({ inkomen: [], vast: [], flexibel: [] });
+let data = null, open = new Set(), ongedaan = null, toastTijd;
+
+// Controleert invoer in het importformaat. Gooit een Error met een Nederlandse uitleg.
+function controleer(json) {
+  let j;
+  try { j = JSON.parse(String(json).replace(/^\ufeff/, '').trim()); }
+  catch { throw new Error('Dit is geen geldige JSON. Controleer of je de hele tekst hebt geplakt.'); }
+  const object = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (!object(j) || j.versie !== 1) throw new Error('Dit bestand heeft niet het juiste formaat: "versie" moet 1 zijn.');
+  if (!Array.isArray(j.secties)) throw new Error('De lijst "secties" ontbreekt.');
+  const uit = leeg(), gezien = new Set();
+  const naam = (x, waar) => {
+    if (typeof x !== 'string' || !x.trim()) throw new Error(waar + ' heeft geen naam.');
+    if (x.trim().length > MAX_NAAM) throw new Error(waar + ` heeft een te lange naam (maximaal ${MAX_NAAM} tekens).`);
+    return x.trim();
+  };
+  for (const s of j.secties) {
+    const type = object(s) && TYPES.find(t => t[0] === s.type);
+    if (!type) throw new Error('Onbekend type gevonden. Toegestaan zijn: inkomen, vast en flexibel.');
+    if (gezien.has(s.type)) throw new Error(`Het type "${s.type}" komt meer dan één keer voor.`);
+    gezien.add(s.type);
+    if (!Array.isArray(s.groepen)) throw new Error(`Bij "${s.type}" ontbreekt de lijst "groepen".`);
+    uit[s.type] = s.groepen.map((g, i) => {
+      const waar = `Groep ${i + 1} bij ${type[1]}`;
+      if (!object(g)) throw new Error(waar + ' is ongeldig.');
+      const gn = naam(g.naam, waar);
+      if (!Array.isArray(g.posten)) throw new Error(`Bij groep "${gn}" ontbreekt de lijst "posten".`);
+      return { id: nieuwId(), naam: gn, posten: g.posten.map((p, k) => {
+        const plek = `Post ${k + 1} in groep "${gn}"`;
+        if (!object(p)) throw new Error(plek + ' is ongeldig.');
+        const pn = naam(p.naam, plek), b = p.bedrag;
+        if (typeof b !== 'number' || !Number.isFinite(b)) throw new Error(`Het bedrag van "${pn}" is geen getal. Gebruik een punt en geen aanhalingstekens, bijvoorbeeld 100.50.`);
+        if (b < 0) throw new Error(`Het bedrag van "${pn}" is negatief.`);
+        const centen = Math.round(b * 100);
+        if (centen > MAX_CENTEN) throw new Error(`Het bedrag van "${pn}" is te groot.`);
+        if (centen / 100 !== b) throw new Error(`Het bedrag van "${pn}" heeft meer dan twee decimalen.`);
+        return { id: nieuwId(), naam: pn, centen };
+      }) };
+    });
+  }
+  return uit;
+}
+const naarJson = d => JSON.stringify({ versie: 1, secties: TYPES.map(([type]) => ({ type,
+  groepen: d[type].map(g => ({ naam: g.naam, posten: g.posten.map(p => ({ naam: p.naam, bedrag: p.centen / 100 })) })) })) }, null, 2);
+
+function meldOpslag(t) { $('opslagfout').textContent = t; $('opslagfout').hidden = !t; }
+function laad() {
+  let ruw = null;
+  try { ruw = localStorage.getItem(SLEUTEL); }
+  catch { meldOpslag('Dit toestel staat opslaan niet toe. Wijzigingen worden niet bewaard.'); }
+  if (ruw === null) { data = null; return; }
+  try {
+    const d = JSON.parse(ruw);
+    for (const [t] of TYPES) for (const g of d[t]) {
+      if (typeof g.id !== 'string' || typeof g.naam !== 'string') throw 0;
+      for (const p of g.posten) if (typeof p.id !== 'string' || typeof p.naam !== 'string' || !Number.isSafeInteger(p.centen) || p.centen < 0) throw 0;
+    }
+    data = d;
+  } catch {
+    data = null;
+    try { localStorage.setItem('huishoudbudget-onleesbaar', ruw); } catch {}
+    meldOpslag('De opgeslagen gegevens zijn onleesbaar. Zet je laatste back-up terug met "Gegevens importeren".');
+  }
+}
+function bewaar() {
+  try { localStorage.setItem(SLEUTEL, JSON.stringify(data)); meldOpslag(''); }
+  catch { meldOpslag('Bewaren is niet gelukt. Maak via Menu een back-up, anders raak je deze wijziging kwijt.'); }
+  teken();
+}
+const alleGroepen = () => TYPES.flatMap(([type]) => data[type].map((groep, i) => ({ type, groep, i })));
+const vindGroep = id => data && alleGroepen().find(x => x.groep.id === id);
+function vindPost(id) {
+  if (data) for (const { groep } of alleGroepen()) { const i = groep.posten.findIndex(p => p.id === id); if (i >= 0) return { groep, i, post: groep.posten[i] }; }
+}
+
+/* ---------- Scherm opbouwen (altijd als tekst, nooit als HTML) ---------- */
+function el(tag, eig = {}, ...kind) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(eig)) k in e && !k.includes('-') ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kind.filter(x => x != null)); return e;
+}
+const knop = (tekst, onclick, soort = '', eig = {}) => el('button', { type: 'button', className: 'knop ' + soort, onclick, ...eig }, tekst);
+const bedrag = c => el('span', { className: 'bedrag' }, euro(c));
+function pijl() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
+  for (const [k, v] of Object.entries({ width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'aria-hidden': true })) s.setAttribute(k, v);
+  p.setAttribute('d', 'M6 3l5 5-5 5'); s.append(p); return s;
+}
+function teken() {
+  $('start').hidden = !!data; $('app').hidden = !data;
+  if (!data) return;
+  const focus = document.activeElement?.dataset?.f;
+  const t = totalen(data), pr = procenten(t), uit = t.vast + t.flexibel, tekort = t.over < 0;
+  $('over').textContent = euro(t.over);
+  $('over').className = 'bedrag' + (tekort ? ' rood' : '') + (euro(t.over).length > 12 ? ' lang' : '');
+  $('uitleg').textContent = tekort ? 'Tekort: er gaat meer uit dan er binnenkomt' : t.inkomen ? `per maand, van ${euro(t.inkomen)} inkomen` : 'Nog geen inkomen ingevuld';
+  const deel = (c, kleur) => c > 0 ? el('i', { style: `flex-grow:${c};background:var(--${kleur})` }) : null;
+  $('balk').replaceChildren(...[deel(t.vast, 'vast'), deel(t.flexibel, 'flex'), deel(t.over, 'over'),
+    tekort && t.inkomen ? el('u', { style: `left:${t.inkomen / uit * 100}%` }) : null].filter(Boolean));
+  $('streep').hidden = !(tekort && t.inkomen);
+  const rest = tekort ? 'Tekort' : 'Niet bestemd', w = pr || ['–', '–', '–'];
+  $('balk').setAttribute('aria-label', pr ? `Van het inkomen: vast ${w[0]}, flexibel ${w[1]}, ${rest.toLowerCase()} ${w[2]}` : 'Nog geen inkomen, dus geen percentages');
+  $('legenda').replaceChildren(...[['Vast', 'vast'], ['Flexibel', 'flex'], [rest, tekort ? '' : 'over']].map(([n, k], i) =>
+    el('div', {}, k ? el('i', { style: `background:var(--${k})` }) : null, n, el('b', { className: i === 2 && tekort ? 'rood' : '' }, w[i]))));
+  if (!pr && uit) $('legenda').append(el('div', {}, 'Nog geen inkomen'));
+  $('kaarten').replaceChildren(...TYPES.map(([type, titel]) => el('section', { className: 'kaart', 'data-type': type },
+    el('h2', {}, el('span', {}, titel), bedrag(t[type])),
+    ...data[type].flatMap(g => {
+      const o = open.has(g.id);
+      return [
+        el('button', { type: 'button', className: 'rij groep', 'aria-expanded': String(o), 'data-f': g.id, onclick: () => { o ? open.delete(g.id) : open.add(g.id); teken(); } }, pijl(), el('span', {}, g.naam), bedrag(somPosten(g))),
+        ...(o ? [
+          ...g.posten.map(p => el('button', { type: 'button', className: 'rij post', 'data-f': p.id, title: 'Post wijzigen', onclick: () => postVenster(g.id, p.id) }, el('span', {}, p.naam), bedrag(p.centen))),
+          g.posten.length ? null : el('p', { className: 'leeg zacht' }, 'Nog geen posten in deze groep.'),
+          el('div', { className: 'acties' }, knop('+ Post', () => postVenster(g.id), '', { 'aria-label': 'Post toevoegen aan ' + g.naam }), knop('Groep wijzigen', () => groepVenster(type, g.id), '', { 'aria-label': `Groep ${g.naam} wijzigen` }))
+        ] : [])].filter(Boolean);
+    }),
+    el('div', { className: 'voet' }, knop('+ Groep', () => groepVenster(type), '', { 'aria-label': 'Groep toevoegen aan ' + titel })))));
+  if (focus) document.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus();
+}
+
+/* ---------- Vensters ---------- */
+const venster = $('venster');
+function toonVenster(titel, inhoud, opslaan) {
+  const f = el('form', { noValidate: true, onsubmit: e => { e.preventDefault(); opslaan?.(); } },
+    el('div', { className: 'dkop' }, el('h2', { id: 'vtitel' }, titel), knop(opslaan ? 'Annuleren' : 'Sluiten', sluit)), ...inhoud);
+  venster.replaceChildren(f);
+  if (!venster.open) venster.showModal();
+  venster.scrollTop = 0;
+}
+const sluit = () => venster.close();
+venster.addEventListener('close', () => { venster.replaceChildren(); if (wachtOpHerladen) location.reload(); });
+venster.addEventListener('click', e => { if (e.target === venster && !venster.querySelector('input,textarea')) sluit(); });
+
+function veld(id, label, invoer) {
+  const fout = el('div', { className: 'fout', id: id + 'Fout', role: 'alert' });
+  invoer.id = id; invoer.setAttribute('aria-describedby', fout.id);
+  const zet = t => { fout.textContent = t || ''; invoer.setAttribute('aria-invalid', String(!!t)); return !t; };
+  invoer.addEventListener('input', () => zet(''));
+  return { delen: [el('label', { htmlFor: id }, label), invoer, fout], invoer, zet };
+}
+const naamFout = s => s.trim() ? '' : 'Vul een naam in.';
+// Kiest de plek in een lijst; wordt pas toegepast bij Bewaren.
+function plekKiezer() {
+  let i = 0, n = 1;
+  const tekst = el('span', { 'aria-live': 'polite' });
+  const op = knop('Omhoog', () => zet(i - 1, n)), neer = knop('Omlaag', () => zet(i + 1, n));
+  const zet = (a, b) => { i = a; n = b; tekst.textContent = `Plek ${i + 1} van ${n}`; op.disabled = i <= 0; neer.disabled = i >= n - 1; };
+  return { zet, get plek() { return i; }, delen: [el('div', { className: 'label' }, 'Volgorde'), el('div', { className: 'plek' }, tekst, op, neer)] };
+}
+const weg = () => toonVenster('Niet meer gevonden', [el('p', {}, 'Dit onderdeel is intussen gewijzigd of verwijderd, bijvoorbeeld in een ander tabblad.')]);
+
+function postVenster(groepId, postId) {
+  const nu = postId && vindPost(postId);
+  const naam = veld('naam', 'Naam', el('input', { value: nu ? nu.post.naam : '', maxLength: MAX_NAAM, autocomplete: 'off' }));
+  const geld = veld('bedrag', 'Bedrag per maand', el('input', { value: nu ? kaal(nu.post.centen) : '', inputMode: 'decimal', autocomplete: 'off', placeholder: '0,00' }));
+  geld.invoer.addEventListener('blur', () => { if (geld.invoer.value.trim()) geld.zet(leesBedrag(geld.invoer.value).fout); });
+  const kies = el('select', {}, ...TYPES.flatMap(([t, titel]) => data[t].map(g => el('option', { value: g.id }, `${titel}: ${g.naam}`))));
+  kies.value = groepId;
+  const groep = veld('groep', 'Groep', kies), plek = plekKiezer();
+  const zetPlek = () => {
+    const g = vindGroep(kies.value)?.groep; if (!g) return;
+    const zelfde = nu && kies.value === groepId, n = g.posten.length + (zelfde ? 0 : 1);
+    plek.zet(zelfde ? g.posten.findIndex(p => p.id === postId) : n - 1, n);
+  };
+  kies.addEventListener('change', zetPlek); zetPlek();
+  toonVenster(nu ? 'Post wijzigen' : 'Post toevoegen', [...naam.delen, ...geld.delen, ...groep.delen, ...plek.delen,
+    el('div', { className: 'rijknop' }, nu ? knop('Verwijderen', () => {
+      const v = vindPost(postId); if (!v) return weg();
+      v.groep.posten.splice(v.i, 1); sluit(); bewaar();
+      toast(v.post.naam, () => { const g = vindGroep(v.groep.id); if (!g) return false; g.groep.posten.splice(v.i, 0, v.post); open.add(v.groep.id); return true; });
+    }, 'gevaar') : null, el('button', { className: 'knop hoofd' }, 'Bewaren'))],
+  () => {
+    const b = leesBedrag(geld.invoer.value), okB = geld.zet(b.fout), okN = naam.zet(naamFout(naam.invoer.value));
+    if (!okN) return naam.invoer.focus();
+    if (!okB) return geld.invoer.focus();
+    const doel = vindGroep(kies.value)?.groep, v = postId && vindPost(postId);
+    if (!doel || (postId && !v)) return weg();
+    const post = v ? v.post : { id: nieuwId() };
+    if (v) v.groep.posten.splice(v.i, 1);
+    post.naam = naam.invoer.value.trim(); post.centen = b.centen;
+    doel.posten.splice(plek.plek, 0, post); open.add(doel.id);
+    sluit(); bewaar();
+  });
+  if (!nu) naam.invoer.focus();
+}
+
+function groepVenster(type, groepId) {
+  const nu = groepId && vindGroep(groepId);
+  const naam = veld('naam', 'Naam van de groep', el('input', { value: nu ? nu.groep.naam : '', maxLength: MAX_NAAM, autocomplete: 'off' }));
+  const kies = el('select', {}, ...TYPES.map(([t, titel]) => el('option', { value: t }, titel)));
+  kies.value = type;
+  const kaart = veld('kaart', 'Kaart', kies), plek = plekKiezer();
+  const zetPlek = () => { const zelfde = nu && kies.value === type, n = data[kies.value].length + (zelfde ? 0 : 1); plek.zet(zelfde ? data[type].findIndex(g => g.id === groepId) : n - 1, n); };
+  kies.addEventListener('change', zetPlek); zetPlek();
+  toonVenster(nu ? 'Groep wijzigen' : 'Groep toevoegen', [...naam.delen, ...kaart.delen, ...plek.delen,
+    el('div', { className: 'rijknop' }, nu ? knop('Verwijderen', () => {
+      const v = vindGroep(groepId); if (!v) return weg();
+      data[v.type].splice(v.i, 1); sluit(); bewaar();
+      const n = v.groep.posten.length;
+      toast(v.groep.naam + (n ? ` (met ${n} ${n === 1 ? 'post' : 'posten'})` : ''), () => { data[v.type].splice(v.i, 0, v.groep); return true; });
+    }, 'gevaar') : null, el('button', { className: 'knop hoofd' }, 'Bewaren'))],
+  () => {
+    if (!naam.zet(naamFout(naam.invoer.value))) return naam.invoer.focus();
+    const v = groepId && vindGroep(groepId);
+    if (groepId && !v) return weg();
+    const g = v ? v.groep : { id: nieuwId(), posten: [] };
+    if (v) data[v.type].splice(v.i, 1); else open.add(g.id);
+    g.naam = naam.invoer.value.trim();
+    data[kies.value].splice(plek.plek, 0, g);
+    sluit(); bewaar();
+  });
+  if (!nu) naam.invoer.focus();
+}
+
+function verbergToast() { clearTimeout(toastTijd); ongedaan = null; $('toast').hidden = true; }
+function toast(naam, herstel) {
+  bericht(naam + ' is verwijderd.', 20000);
+  ongedaan = herstel;
+  $('toast').firstChild.after(el('button', { type: 'button', onclick: () => {
+    const doe = ongedaan; verbergToast();
+    if (data && doe()) bewaar(); else bericht('Terugzetten kan niet meer: de groep bestaat niet meer.');
+  } }, 'Ongedaan maken'));
+}
+function bericht(tekst, tijd = 5000) {
+  verbergToast();
+  $('toast').replaceChildren(el('span', {}, tekst), el('button', { type: 'button', 'aria-label': 'Melding sluiten', onclick: verbergToast }, 'Sluit'));
+  $('toast').hidden = false; toastTijd = setTimeout(verbergToast, tijd);
+}
+
+/* ---------- Import, back-up, delen, wissen ---------- */
+function importVenster(begin = '') {
+  const tekst = veld('json', 'Plak hier de JSON-tekst', el('textarea', { value: begin, spellcheck: false, autocomplete: 'off' }));
+  const kijk = s => { let d; try { d = controleer(s); } catch (e) { tekst.zet(e.message); return tekst.invoer.focus(); } bevestigImport(d, s); };
+  const bestand = el('input', { type: 'file', accept: '.json,application/json,text/plain', hidden: true, id: 'bestand', onchange: async () => {
+    const f = bestand.files[0]; if (!f) return;
+    if (f.size > 2e6) return tekst.zet('Dit bestand is te groot.');
+    try { tekst.invoer.value = await f.text(); } catch { return tekst.zet('Dit bestand kan niet worden gelezen.'); }
+    bestand.value = ''; tekst.zet(''); kijk(tekst.invoer.value);
+  } });
+  toonVenster('Gegevens importeren', [knop('Bestand kiezen', () => bestand.click()), bestand, ...tekst.delen,
+    el('div', { className: 'rijknop' }, el('button', { className: 'knop hoofd' }, 'Controleren'))], () => kijk(tekst.invoer.value));
+}
+function bevestigImport(d, bron) {
+  const t = totalen(d), n = TYPES.reduce((s, [k]) => s + d[k].length, 0), m = TYPES.reduce((s, [k]) => s + d[k].reduce((a, g) => a + g.posten.length, 0), 0);
+  const heeft = data && TYPES.some(([k]) => data[k].length);
+  const regel = (k, c) => [el('dt', {}, k), el('dd', { className: 'bedrag' + (c < 0 ? ' rood' : '') }, euro(c))];
+  toonVenster('Klopt dit?', [
+    el('dl', {}, ...TYPES.flatMap(([k, titel]) => regel(titel, t[k])), ...regel('Nog niet bestemd', t.over)),
+    el('p', { className: 'zacht' }, `${n} ${n === 1 ? 'groep' : 'groepen'} en ${m} ${m === 1 ? 'post' : 'posten'}.`),
+    heeft ? el('p', { className: 'gevaar' }, 'Let op: dit vervangt alle gegevens die nu in de app staan.') : null,
+    heeft ? el('div', { className: 'stapel' }, knop('Eerst een back-up maken', exporteer)) : null,
+    el('div', { className: 'rijknop' }, knop('Terug', () => importVenster(bron)), el('button', { className: 'knop hoofd' }, heeft ? 'Vervangen' : 'Importeren'))
+  ], () => { data = d; open.clear(); sluit(); verbergToast(); bewaar(); bericht('De gegevens zijn geïmporteerd.'); });
+}
+function exporteer() {
+  const n = new Date(), dag = [n.getFullYear(), n.getMonth() + 1, n.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const url = URL.createObjectURL(new Blob([naarJson(data)], { type: 'application/json' }));
+  const a = el('a', { href: url, download: `huishoudbudget-back-up-${dag}.json` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function deelTekst(d) {
+  const t = totalen(d), p = procenten(t), pct = i => p ? ` (${p[i]})` : '';
+  const r = ['*Huishoudbudget per maand*', '', `Inkomen: ${euro(t.inkomen)}`, `Vaste lasten: ${euro(t.vast)}${pct(0)}`, `Flexibele lasten: ${euro(t.flexibel)}${pct(1)}`,
+    `*Nog niet bestemd: ${euro(t.over)}*${t.over < 0 ? ' (tekort)' : pct(2)}`];
+  for (const [k, titel] of TYPES) {
+    if (!d[k].length) continue;
+    r.push('', `*${titel}: ${euro(t[k])}*`);
+    d[k].forEach((g, i) => { if (i) r.push(''); r.push(`_${g.naam}: ${euro(somPosten(g))}_`, ...g.posten.map(x => `• ${x.naam}: ${euro(x.centen)}`)); });
+  }
+  return r.join('\n').replace(/\u00a0/g, ' ');
+}
+function deelVenster() {
+  const vak = el('textarea', { value: deelTekst(data), readOnly: true, id: 'deeltekst', style: 'min-height:260px' });
+  const status = el('p', { role: 'status' });
+  const kopieer = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(vak.value); ok = true; }
+    catch { vak.focus(); vak.select(); try { ok = document.execCommand('copy'); } catch {} }
+    status.textContent = ok ? 'Gekopieerd. Plak de tekst in WhatsApp.' : 'Kopiëren lukt niet. Houd de tekst ingedrukt om zelf te kopiëren.';
+  };
+  const deel = async () => {
+    try { await navigator.share({ text: vak.value }); sluit(); }
+    catch (e) { if (e.name !== 'AbortError') status.textContent = 'Delen lukt niet op dit toestel. Gebruik Kopiëren.'; }
+  };
+  toonVenster('Delen', [el('label', { htmlFor: 'deeltekst' }, 'Deze tekst wordt gedeeld'), vak, status,
+    el('div', { className: 'rijknop' }, knop('Kopiëren', kopieer, navigator.share ? '' : 'hoofd'), navigator.share ? knop('Delen via…', deel, 'hoofd') : null)]);
+}
+function menuVenster() {
+  toonVenster('Menu', [el('div', { className: 'stapel' }, knop('Gegevens importeren', () => importVenster()), knop('Back-up maken', () => { exporteer(); sluit(); bericht('De back-up is aangemaakt. Kijk bij je downloads.'); }), knop('Alle gegevens wissen', wisVenster, 'gevaar')),
+    el('p', { className: 'zacht' }, 'Alles staat alleen op dit toestel. Maak af en toe een back-up.'), el('p', { className: 'zacht' }, 'Versie ' + VERSIE)]);
+}
+function wisVenster() {
+  toonVenster('Alle gegevens wissen?', [el('p', {}, 'Alle groepen, posten en bedragen verdwijnen van dit toestel. Dit kun je niet ongedaan maken.'),
+    el('div', { className: 'stapel' }, knop('Eerst een back-up maken', exporteer)),
+    el('div', { className: 'rijknop' }, knop('Alles wissen', () => {
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith('huishoudbudget-')) localStorage.removeItem(k); }
+      catch { sluit(); return meldOpslag('Wissen is niet gelukt.'); }
+      data = null; open.clear(); verbergToast(); sluit(); meldOpslag(''); teken();
+    }, 'gevaar'))]);
+}
+
+/* ---------- Starten ---------- */
+let wachtOpHerladen = false;
+$('startImport').onclick = () => importVenster();
+$('startLeeg').onclick = () => { data = leeg(); bewaar(); };
+$('delen').onclick = deelVenster;
+$('menu').onclick = menuVenster;
+addEventListener('storage', e => { if (e.key === SLEUTEL || e.key === null) { verbergToast(); laad(); if (!data && venster.open) sluit(); teken(); } });
+laad(); teken();
+navigator.storage?.persist?.().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+// Android zet een open app soms alleen terug op het scherm. Kijk dan ook of er een nieuwe versie is.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  try {
+    const r = await fetch('index.html', { cache: 'no-cache' }), nieuw = r.ok && /const VERSIE = '([^']+)'/.exec(await r.text())?.[1];
+    if (!nieuw || nieuw === VERSIE) return;
+    if (venster.open) wachtOpHerladen = true; else if (!ongedaan) location.reload();
+  } catch {}
+});
+</script>
+</body>
+</html>
