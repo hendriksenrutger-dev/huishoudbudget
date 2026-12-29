@@ -18,7 +18,7 @@ Bedragen in euro's, met een punt en hoogstens twee decimalen. Types: `inkomen`, 
 
 De app leest een CSV met af- en bijschrijvingen van Mijn ING, volledig op het toestel. Kolommen worden op naam herkend; `Datum`, `Naam / Omschrijving`, `Af Bij`, `Bedrag (EUR)` en `Mededelingen` zijn verplicht.
 
-- Bewaard worden: datum, bedrag, naam van de tegenpartij, koppeling en controlecodes. Rekeningnummers en mededelingen worden niet bewaard.
+- Bewaard worden: datum, bedrag, naam van de tegenpartij, koppeling en controlecodes. Rekeningnummers en mededelingen worden niet bewaard. Van een tegenrekening blijft een korte code over, om overboekingen tussen eigen rekeningen te herkennen, in welke volgorde je ook importeert.
 - Een back-up met transacties heeft naast `secties` een onderdeel `ing`.
 - Een maand telt mee in gemiddelden als elke gebruikte rekening alle dagen van die maand dekt.
 

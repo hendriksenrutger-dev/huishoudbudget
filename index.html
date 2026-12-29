@@ -133,7 +133,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '1.2.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '1.3.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -524,7 +524,7 @@ const SPAREN = '~sparen', EIGEN = '~eigen', CREDITCARD = '~creditcard', RENTE = 
 const SPECIAAL = new Set([SPAREN, EIGEN, CREDITCARD, RENTE]); // hieraan kan een transactie hangen, naast posten en spaardoelen
 const GEEN = '~geen', KAARTREST = '~kaartrest', TEKORT = '~tekort|'; // opname zonder doel, onverdeelde aflossing, deel dat niet uit spaargeld kwam
 // zout: willekeurig per toestel, zodat controlecodes niet te vergelijken zijn. tx: d datum, c centen (af is negatief), p partij, r rekeningcode, h controlecode, o uitzondering,
-// v verdeling van een aflossing, a losse creditcardaankopen, s spaardoel van een opname, j jaar waarvoor die telt.
+// v verdeling van een aflossing, a losse creditcardaankopen, s spaardoel van een opname, j jaar waarvoor die telt, t code van de tegenrekening.
 const leegIng = () => ({ v: 1, zout: nieuwId() + nieuwId(), n: 0, partijen: [], tx: [], periodes: [], keuzes: {} });
 let ing = leegIng(), weergave = 'begroting';
 
@@ -605,13 +605,16 @@ function leesIng(tekst) {
   return rijen;
 }
 // Bepaalt de tegenpartij. Sparen, twijfel en eigen rekening zijn aparte partijen, ook bij dezelfde naam.
+const isIban = nr => /^[A-Z]{2}\d{2}[A-Z0-9]{10,}$/.test(nr);
+// Code van een tegenrekening, om eigen rekeningen later te herkennen. Bewust kort: het nummer is er niet uit af te leiden, toevallig gelijk is heel zeldzaam.
+const tegenCode = (nr, zout) => 't' + (hash(zout + '|tegen|' + nr) % 67108864).toString(36);
 const SPAARBOEKING = /^(?:(?:naar|van)\s+)?(?:ing\s+)?(?:(?:oranje|bonus|profijt|internet)\s+)?[a-z]*spaarrekening\b/i;
 const KAART = /credit\s?card|international card services|\bICS\b/i, AFLOSSING = /aflos|incasso|afrekening/i;
 // Wat de app wil vragen bij een tegenpartij zonder koppeling. 'nee' betekent: al beantwoord.
 const twijfelOver = p => p.twijfel === true ? 'sparen' : p.twijfel || (KAART.test(p.naam) ? 'creditcard' : false);
 function tegenpartij(r, eigen) {
   let naam = r.naam.replace(/\b[A-Z]{2}\d{2}\s?[A-Z]{4}[\s\d]{7,}\d\b/gi, ' ').replace(/\d{8,}/g, ' ').replace(/^(?:bck|ccv|sumup|zettle_?)\s*\*\s*/i, '').replace(/\s+/g, ' ').trim();
-  const iban = /^[A-Z]{2}\d{2}[A-Z0-9]{10,}$/.test(r.tegen);
+  const iban = isIban(r.tegen);
   if (!iban) naam = naam.replace(/^(.*?[a-z].*?)\s+\d{3,}\b.*$/i, '$1'); // pinbetaling: filiaalnummer en plaats eraf
   naam = naam.slice(0, MAX_NAAM) || 'Zonder naam';
   const alles = r.naam + ' ' + r.med;
@@ -668,9 +671,21 @@ function verwerk(v, b, van, tot) { // geeft een nieuwe versie van de ING-gegeven
       // Heb je deze creditcardpartij in een oudere versie zelf gekoppeld, dan blijft die keuze gelden.
       if (!p && [CREDITCARD, RENTE].includes(r.partij.doel)) { const oud = bij.get('|' + plat(r.partij.naam)); if (oud?.doel) p = oud; }
       if (!p) { p = { id: 'p' + (++u.n), ...r.partij }; u.partijen.push(p); bij.set(p.sleutel, p); }
-      u.tx.push({ d: r.d, c: r.c, p: p.id, r: r.r, h: r.h });
+      u.tx.push({ d: r.d, c: r.c, p: p.id, r: r.r, h: r.h, ...(isIban(r.tegen) ? { t: tegenCode(r.tegen, b.zout) } : {}) });
     }
     if (it.totaal < it.m) u.keuzes[it.h] = [it.m, it.totaal];
+  }
+  // Overboekingen die al in de app stonden naar een rekening die nu pas bekend is, tellen voortaan als eigen rekening.
+  const eigen = new Set([...new Set(v.rijen.map(x => x.rek))].map(nr => tegenCode(nr, b.zout))), uitBestand = new Map(v.rijen.map(x => [x.h, x])), opId = new Map(u.partijen.map(p => [p.id, p]));
+  v.omgezet = 0;
+  for (const x of u.tx) {
+    const rij = uitBestand.get(x.h), oud = opId.get(x.p);
+    if (rij && !x.t && isIban(rij.tegen)) x.t = tegenCode(rij.tegen, b.zout); // geïmporteerd voor versie 1.3
+    if (oud.sleutel.startsWith('eigen|') || !(eigen.has(x.t) || rij?.partij.doel === EIGEN)) continue;
+    const sleutel = 'eigen|' + oud.sleutel.split('|').slice(1).join('|');
+    let p = bij.get(sleutel);
+    if (!p) { p = { id: 'p' + (++u.n), naam: oud.naam, sleutel, doel: EIGEN, twijfel: false }; u.partijen.push(p); bij.set(sleutel, p); opId.set(p.id, p); }
+    x.p = p.id; v.omgezet++;
   }
   u.tx.sort((a, z) => a.d < z.d ? -1 : a.d > z.d ? 1 : 0);
   const eind = tot >= vandaag() ? erbij(vandaag(), -1) : tot; // vandaag is nog niet voorbij
@@ -758,6 +773,7 @@ function controleerIng(j, d) {
     if (e.a) uit.a = Array.isArray(e.a) && e.a.every(q => q && dag(q.d) && tekst(q.n) && geheel(q.c)) ? e.a.map(q => ({ d: q.d, n: q.n, c: q.c, p: doel(q.p), ...(q.ok ? { ok: 1 } : {}) })) : nee();
     if (e.s) uit.s = e.s === GEEN ? GEEN : doel(e.s);
     if (e.j) uit.j = geheel(e.j) ? e.j : nee();
+    if (e.t) uit.t = tekst(e.t) ? e.t : nee();
     return uit;
   });
   for (const p of x.periodes) { if (!Array.isArray(p) || !tekst(p[0]) || !dag(p[1]) || !dag(p[2]) || p[1] > p[2]) nee(); u.periodes = voegPeriode(u.periodes, p[0], p[1], p[2]); }
@@ -767,7 +783,7 @@ function controleerIng(j, d) {
 function ingNaarBackup(d, b) {
   const plek = new Map(alleGroepen(d).flatMap(({ type, groep, i }) => groep.posten.map((p, k) => [p.id, [type, i, k]]))), nr = new Map(b.partijen.map((p, i) => [p.id, i]));
   const doel = x => SPECIAAL.has(x) ? x : plek.get(x) || null;
-  const extra = x => { const e = {}; if (x.v) e.v = x.v.map(([p, c]) => [doel(p), c]); if (x.a) e.a = x.a.map(k => ({ ...k, p: doel(k.p) })); const s = x.s === GEEN ? GEEN : doel(x.s); if (s) e.s = s; if (x.j) e.j = x.j; return Object.keys(e).length ? e : null; };
+  const extra = x => { const e = {}; if (x.v) e.v = x.v.map(([p, c]) => [doel(p), c]); if (x.a) e.a = x.a.map(k => ({ ...k, p: doel(k.p) })); const s = x.s === GEEN ? GEEN : doel(x.s); if (s) e.s = s; if (x.j) e.j = x.j; if (x.t) e.t = x.t; return Object.keys(e).length ? e : null; };
   return { zout: b.zout, partijen: b.partijen.map(p => ({ naam: p.naam, sleutel: p.sleutel, doel: doel(p.doel), twijfel: p.twijfel || false })),
     transacties: b.tx.map(x => [x.d, x.c, nr.get(x.p), x.r, x.h, ...(extra(x) ? [doel(x.o), extra(x)] : doel(x.o) ? [doel(x.o)] : [])]), periodes: b.periodes, keuzes: Object.entries(b.keuzes).map(([h, k]) => [h, ...k]) };
 }
@@ -860,7 +876,7 @@ function controleVenster(v, uitNaam) {
     const [a, b] = periodeFout(); if (!van.zet(a)) return van.invoer.focus(); if (!tot.zet(b)) return tot.invoer.focus();
     const n = nieuwAantal(v);
     if (!bewaarIng(verwerk(v, ing, van.invoer.value, tot.invoer.value))) return fout.textContent = 'Bewaren is niet gelukt. Misschien is de opslag vol. Er is niets geïmporteerd.';
-    weergave = 'werkelijk'; sluit(); teken(); bericht(n ? `${keer(n, 'transactie is', 'transacties zijn')} geïmporteerd.` : 'De periode is bewaard.');
+    weergave = 'werkelijk'; sluit(); teken(); bericht((n ? `${keer(n, 'transactie is', 'transacties zijn')} geïmporteerd.` : 'De periode is bewaard.') + (v.omgezet ? ` ${keer(v.omgezet, 'eerdere overboeking telt', 'eerdere overboekingen tellen')} nu als eigen rekening.` : ''));
   });
   bij();
 }
