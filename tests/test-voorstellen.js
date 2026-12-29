@@ -87,7 +87,7 @@ let ok = 0, mis = 0;
   const MN = ['Tankstation Verzin', 'Verzin Kleding', 'Kleding Nergens', 'Fantasiebank hypotheken', 'Camping Verzin', 'Onbekend Iets'];
   await test('ontbrekende posten: tonen, één maken met uitvinken, ongedaan maken', async () => {
     const p = await vol(); await zetNamen(p, MB, MN); await p.click('#werkelijk >> text="Indelen"');
-    const t = await kaart(p, 'dialog'); assert.match(t, /Posten die je nog mist/); assert.match(t, /Komt bij: Vaste lasten, Auto en meer/); assert.match(t, /Komt bij: Vaste lasten, Wonen \(nieuwe groep\)/); assert.match(t, /Komt bij: Flexibele lasten, Flexibel/); assert.match(t, /Komt bij: Van spaargeld betaald/);
+    const t = await kaart(p, 'dialog'); assert.match(t, /Posten die je nog mist/); assert.match(t, /Komt bij: Vaste lasten, Auto en meer/); assert.match(t, /Komt bij: Vaste lasten, Wonen \(nieuwe groep\)/); assert.match(t, /Komt bij: Flexibele lasten, Flexibel/); assert.match(t, /Vakantie1 naam, € 40,00 per maandKomt bij: Flexibele lasten, Flexibel/); assert.doesNotMatch(t, /paargeld betaald/);
     const voor = await p.evaluate(() => [localStorage['huishoudbudget-gegevens'], localStorage['huishoudbudget-ing']]);
     const k = p.locator('[data-mist="Kleding"]'); await k.locator('summary').click(); await k.locator('label', { hasText: 'Nergens' }).locator('input').uncheck(); await k.locator('text=Post maken').click();
     assert.match(await kaart(p, 'dialog'), /1 post gemaakt en 1 naam ingedeeld/); assert.strictEqual(await p.locator('[data-mist="Kleding"]').count(), 0); assert.strictEqual(await p.evaluate(() => naamVan(ing.partijen[1].doel) + '|' + ing.partijen[2].doel + '|' + data.flexibel[0].posten.map(q => q.naam)), 'Kleding|null|Boodschappen,Overig,Kleding');
@@ -97,7 +97,7 @@ let ok = 0, mis = 0;
     const p = await vol(); await zetNamen(p, MB, MN); const over = () => p.evaluate(() => totalen(data)), voor = await over(); await p.click('#werkelijk >> text="Indelen"'); await p.click('text=Alle 4 posten maken');
     assert.match(await kaart(p, 'dialog'), /4 posten gemaakt en 5 namen ingedeeld/); assert.deepStrictEqual(await over(), voor); await p.reload();
     assert.deepStrictEqual(await p.evaluate(() => ing.partijen.map(q => q.doel ? naamVan(q.doel) : '')), ['Tanken', 'Kleding', 'Kleding', 'Hypotheek', 'Vakantie', '']);
-    assert.strictEqual(await p.evaluate(() => { const g = vindPost(data.doelen.posten[0].id); return g.post.jaar + g.post.naam; }), '0Vakantie');
+    assert.deepStrictEqual(await p.evaluate(() => [data.doelen.posten.length, document.querySelectorAll('[data-type=doelen]').length]), [0, 0]);
     const b = await p.evaluate(() => naarJson(data, ing)); assert.strictEqual(await p.evaluate(j => { const d = controleer(j); return naarJson(d, controleerIng(JSON.parse(j), d)); }, b), b);
   });
   await test('lukt bewaren niet, dan verandert er niets', async () => {

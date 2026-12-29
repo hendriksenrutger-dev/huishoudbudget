@@ -125,6 +125,23 @@ let ok = 0, mis = 0;
     await p.click('#werkelijk >> text=Indelen >> nth=-1'); await p.locator('.blok:has-text("aflossing van je creditcard?") >> text=Ja, aflossing').click(); assert.strictEqual(await gem(p, '~kaartrest'), 45750); await p.click('dialog >> text=Sluiten');
     await laad(p, [rij('20250328', 'ING Creditcard', 'Af', '10,00', 'Aflossing')], '2025-03-01', '2025-03-31'); assert.strictEqual(await p.evaluate(() => ing.partijen.filter(q => /Creditcard/.test(q.naam)).length), 1);
   });
+  const ZONDER = structuredClone(BUDGET); ZONDER.secties[2].groepen[0].posten.pop();
+  const opties = p => p.locator('dialog select').first().locator('option', { hasText: 'Vakantie' }).allTextContents();
+  await test('Vakantie staat altijd bij de creditcard; de post ontstaat pas bij bewaren', async () => {
+    const p = await leeg(); await json(p, ZONDER); await laad(p, RIJEN, '2025-01-01', '2025-02-28'); await hulp(p);
+    const namen = () => p.evaluate(() => alleGroepen().flatMap(g => g.groep.posten.map(q => q.naam)).join());
+    await p.click('text=Creditcard, nog verdelen'); await p.locator('[data-aflossing="2025-01-28"] button').click(); assert.deepStrictEqual(await opties(p), ['Vakantie']);
+    const r = p.locator('.deel').first(); await r.locator('select').selectOption({ label: 'Vakantie' }); await r.locator('input').fill('400'); assert.strictEqual(await namen(), 'Voorbeeldbaan,Kleding');
+    await p.evaluate(() => { window.echt = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === SLEUTEL_ING) throw new Error('vol'); window.echt.call(this, k, v); }; }); await p.click('text=Bewaren'); assert.match(await T(p), /Bewaren is niet gelukt/); assert.strictEqual(await namen(), 'Voorbeeldbaan,Kleding');
+    await p.evaluate(() => { Storage.prototype.setItem = window.echt; }); await p.click('dialog .rijknop .hoofd'); await p.waitForSelector('[data-aflossing]'); assert.strictEqual(await namen(), 'Voorbeeldbaan,Kleding,Vakantie'); assert.strictEqual(await gem(p, 'Vakantie'), 20000);
+    await p.locator('[data-aflossing="2025-02-27"] button').click(); await p.click('text=Aankopen invoeren'); await p.click('dialog >> text=+ Aankoop'); assert.deepStrictEqual(await opties(p), ['Vakantie (Vrije tijd)']); // niet nog een keer
+  });
+  await test('Vakantie bij een losse aankoop; leeg spaardoel uit 1.5.0 wordt een gewone post', async () => {
+    const p = await leeg(); await json(p, ZONDER); await laad(p, RIJEN, '2025-01-01', '2025-02-28'); await hulp(p);
+    await p.click('text=Creditcard, nog verdelen'); await p.locator('[data-aflossing="2025-02-27"] button').click(); await p.click('text=Aankopen invoeren'); await p.click('dialog >> text=+ Aankoop'); await p.fill('#datum', '2025-02-01'); await p.fill('#naam', 'Verzinhotel'); await p.fill('#bedrag', '80'); await p.selectOption('#post', { label: 'Vakantie' }); await p.click('text=Bewaren'); assert.match(await T(p), /VerzinhotelVakantie/); assert.strictEqual(await gem(p, 'Vakantie'), 4000);
+    await p.evaluate(() => { const g = data.flexibel[0], q = g.posten.pop(); data.doelen.posten.push({ ...q, jaar: 0 }); bewaar(); }); await p.reload(); await hulp(p);
+    assert.deepStrictEqual(await p.evaluate(() => [data.doelen.posten.length, data.flexibel[0].posten.map(q => q.naam).join(), JSON.parse(localStorage[SLEUTEL]).doelen.posten.length]), [0, 'Kleding,Vakantie', 0]); assert.strictEqual(await gem(p, 'Vakantie'), 4000);
+  });
   await test('scherm: knoppen 44 px en niets buiten beeld', async () => {
     await Promise.all([320, 390, 800, 1180].map(async (width, n) => {
       const p = await vol({ viewport: { width, height: 900 }, colorScheme: n % 2 ? 'light' : 'dark' }); await hulp(p); await p.evaluate(() => link('Verzincamping', 'Vakantie')); await naarDoel(p); await hulp(p);
