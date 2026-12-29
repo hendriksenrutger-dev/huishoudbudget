@@ -114,7 +114,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;colo
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const VERSIE = '2.0.0'; // Verhoog dit bij elke nieuwe versie, zie README.
+const VERSIE = '2.1.0'; // Verhoog dit bij elke nieuwe versie, zie README.
 const SLEUTEL = 'huishoudbudget-gegevens';
 const TYPES = [['inkomen', 'Inkomen'], ['vast', 'Vaste lasten'], ['flexibel', 'Flexibele lasten']];
 const MAX_CENTEN = 99999999999, MAX_NAAM = 80;
@@ -835,7 +835,7 @@ const koppel = (id, doel) => { const b = structuredClone(ing), p = b.partijen.fi
 const TANKEN = /\b(shell|esso|tinq|tango|total|totalenergies|texaco|tamoil|argos|avia|gulf|berkman|tanqyou|firezone|supertank|lukoil|tankstation|fastned|allego)\b|^bp\b/;
 const SOORTEN = [
   [TANKEN, /benzine|brandstof|diesel|tanken|\bladen\b|^auto(?:kosten)?$/, 1, 1, 'vast|Tanken|auto|Auto'],
-  [/\b(albert heijn|ah to go|jumbo|lidl|aldi|plus supermarkt|dirk vd broek|dirk van den broek|coop|ekoplaza|hoogvliet|vomar|dekamarkt|nettorama|jan linders|boni|poiesz|picnic|crisp|supermarkt|slagerij|bakkerij|bakker bart|ah \d+|gall & gall|marqt|spar (?:city|express)|kaashandel|groenteboer)\b/, /boodschap|supermarkt|levensmiddel/, 1, 0, 'flexibel|Boodschappen||Dagelijks'],
+  [/\b(albert heijn|ah to go|jumbo|lidl|aldi|plus supermarkt|dirk vd broek|dirk van den broek|coop|ekoplaza|hoogvliet|vomar|dekamarkt|nettorama|jan linders|boni|poiesz|picnic|crisp|supermarkt|slagerij|bakkerij|bakker bart|ah \d+|gall & gall|marqt|spar (?:city|express)|kaashandel|groenteboer|\w*supermarkt\w*|supercoop|deen|emt[eé]|spar supermarkt|\w*slagerij|keurslager\w*|\w*bakkerij|echte bakker|banketbakker\w*|patisserie|vishandel|viswinkel|visspecialist|poelier\w*|kaas\w*|groente\w*|fruit\w*|notenwinkel|toko|delicatessen|slijterij|gall ?(?:&|en) ?gall|natuurwinkel|odin|reformhuis|sligro|hanos|makro|flink|gorillas|getir|hello ?fresh|marley spoon|too good to go)\b|^(?:ah|plus|spar)\b/, /boodschap|supermarkt|levensmiddel/, 1, 0, 'flexibel|Boodschappen||Dagelijks'],
   [/\b(ayvens|leaseplan|ald automotive|athlon|arval|alphabet|justlease|directlease|terberg leasing|\w*lease|leasing)\b/, /lease|\bauto\b/, 0, 0, 'vast|Leaseauto|auto|Auto'],
   [/\b(anwb(?!.*(?:energie|camping|parkeren))|rdw|kwik-?fit|euromaster|halfords|garage\w*|autobedrijf|apk)\b/, /onderhoud auto|\bauto\b|garage|\banwb\b/, 0, 1, 'vast|Onderhoud auto|auto|Auto'],
   [/\b(ziggo|kpn|odido|t-mobile|vodafone\w*|simyo|youfone|hollandsnieuwe|lebara|ben nederland|delta fiber|caiway|telecom)\b/, /internet|telefo|mobiel|\btv\b/, 0, 0, 'vast|Internet en telefoon|internet|Internet en telefoon'],
@@ -852,7 +852,7 @@ const SOORTEN = [
   [/\b(kruidvat|etos|trekpleister|da drogist\w*|drogist\w*)\b/, /drogist|verzorging/, 1, 0, 'flexibel|Drogist||Dagelijks'], [/\b(kapper\w*|kapsalon|barbershop)\b/, /kapper|verzorging/, 1, 0, 'flexibel|Kapper||Dagelijks'],
   [/\b(apotheek|tandarts\w*|huisarts\w*|infomedics|famed|fysio\w*|ziekenhuis)\b/, /zorgkosten|medisch|tandarts|apotheek|eigen risico/, 0, 0, 'flexibel|Zorgkosten||Dagelijks'],
   [/\b(netflix|spotify|disney\w*|videoland|hbo\w*|viaplay|nlziet|prime video|youtube\w*|playstation|sony interactive|nintendo|xbox|steam\w*)\b/, /streaming|gam(?:en|ing|es)/, 0, 0, 'vast|Streaming en gamen|streaming|Streaming en gamen'],
-  [/\b(basic-?fit|fit ?for ?free|sportcity|sportschool|sportvereniging|fitness\w*|voetbalvereniging|tennisvereniging|hockeyclub|zwembad)\b/, /sport|fitness/, 0, 0, 'vast|Sport|sport|Sport'],
+  [/fitness|\b(basic-?fit|fit ?for ?free|fit ?20|sport\w*|gym|gymnastiek\w*|crossfit|yoga\w*|pilates\w*|padel\w*|squash\w*|voetbal\w*|tennis\w*|hockey\w*|korfbal\w*|volleybal\w*|basketbal\w*|judo\w*|karate\w*|turnvereniging|atletiek\w*|golf(?:club|baan)\w*|zwem\w*|manege|dansschool|klimhal|urban sports|one ?fit)\b/, /sport|fitness/, 0, 0, 'vast|Sport|sport|Sport'],
   [/\b(kinderopvang\w*|kinderdagverblijf|gastouder\w*)\b/, /opvang/, 0, 0, 'vast|Kinderopvang|kind|Kinderen'], [/\b(ouderraad|oudervereniging|basisschool)\b/, /school/, 0, 0, 'vast|School|kind|Kinderen'],
   [/\b(bol\.com|bol|coolblue|amazon\w*|mediamarkt|media markt|temu|shein|aliexpress|action|hema|blokker|xenos|flying tiger|decathlon|intertoys|bruna)\b/, /winkel|spullen|huishoud|shoppen/, 1, 0, 'flexibel|Winkels en spullen||Dagelijks'],
   [/\b(gamma|praxis|karwei|hornbach|ikea|kwantum|leen bakker|intratuin)\b/, /klus|inrichting|in en om het huis|tuin/, 1, 0, 'flexibel|Klus en inrichting||Dagelijks'],
@@ -865,6 +865,9 @@ const SOORTEN = [
 const HYPOTHEEK = [APART.hypotheek.in, APART.hypotheek.post, 0, 0, 'vast|Hypotheek|wonen|Wonen'];
 const BIJ = [[/\b(belastingdienst|dienst toeslagen)\b/, /teruggaa?[fv]|toeslag|belasting/, 0, 0, 'inkomen|Teruggaaf|inkom|Inkomsten'], [/\b(svb|sociale verzekeringsbank)\b/, /kinderbijslag|\baow\b/, 0, 0, 'inkomen|Kinderbijslag|inkom|Inkomsten'], [/\b(duo|dienst uitvoering onderwijs)\b/, /studie|\bduo\b/, 0, 0, 'inkomen|Studiefinanciering|inkom|Inkomsten']];
 // Woorden die te algemeen zijn om een post aan een naam te koppelen.
+// Bij Boodschappen horen alleen namen die op een supermarkt of verszaak lijken. Eerdere versies zetten daar ook onbekende namen neer.
+const BOODSCHAP = SOORTEN[1], isBoodschap = p => SOORTEN.find(([wie]) => wie.test(plat(p.naam))) === BOODSCHAP, bijBoodschap = doel => { const v = doel && vindPost(doel); return !!v && BOODSCHAP[1].test(plat(v.post.naam)); };
+const vreemd = p => !p.ok && bijBoodschap(p.doel) && !isBoodschap(p);
 const GEWOON = new Set('salaris loon inkomen inkomsten overig overige diversen kosten vaste lasten flexibel verzekering verzekeringen abonnement abonnementen auto huis kinderen wonen contributie premie betaling maand geld bank voor naar andere nederland school water huur sport stichting'.split(' '));
 const woorden = s => plat(s).split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
 const maandBedragen = tx => { const m = new Map(); for (const x of tx) m.set(x.d.slice(0, 7), (m.get(x.d.slice(0, 7)) || 0) + x.c); return [...m.values()].sort((a, b) => a - b); };
@@ -877,7 +880,7 @@ function voorstellen(w) { // geeft per tegenpartij { id, post, reden }
   const dichtst = (ps, c) => [...ps].sort((a, b) => Math.abs(a.c - c) - Math.abs(b.c - c))[0];
   // Hoe jij eerder een naam met dezelfde eerste twee woorden indeelde, geldt alleen als dat steeds dezelfde post was.
   const geleerd = new Map(), begin = n => { const s = woorden(n); return s.length > 1 ? s.slice(0, 2).join(' ') : ''; };
-  for (const p of ing.partijen) if (posten.some(q => q.id === p.doel) && begin(p.naam)) { const b = begin(p.naam); geleerd.set(b, geleerd.has(b) && geleerd.get(b) !== p.doel ? null : p.doel); }
+  for (const p of ing.partijen) if (posten.some(q => q.id === p.doel) && begin(p.naam) && !vreemd(p)) { const b = begin(p.naam); geleerd.set(b, geleerd.has(b) && geleerd.get(b) !== p.doel ? null : p.doel); }
   const paren = [], mist = uit.mist = new Map(), ontbreekt = (naar, id) => { if (!mist.has(naar)) mist.set(naar, []); mist.get(naar).push(id); };
   for (const { partij: p, c } of w.indelen) {
     const tw = twijfelOver(p); if (tw === 'sparen' || tw === 'creditcard' || !c) continue;
@@ -961,11 +964,14 @@ function verplaatsVenster(doel, terug) {
 }
 const perMaandTekst = c => `${euro(Math.abs(c))} per maand`;
 /* Nakijken: eerst in één keer wat de app herkent, daarna één vraag per naam */
-let gedaan = [], overgeslagen = new Set(), eenVoorEen = false; // stappen om terug te gaan; alleen zolang de app open is
+let gedaan = [], overgeslagen = new Set(), eenVoorEen = false, losseBood = false; // stappen om terug te gaan; alleen zolang de app open is
 function nakijkLijst(w) { // alles wat nog geen post heeft of mogelijk verkeerd staat, grootste bedrag eerst
   const vs = voorstellen(w), mist = new Map([...vs.mist].flatMap(([k, ids]) => ids.map(id => [id, MAAK + k]))), maanden = new Set(ing.tx.map(x => x.d.slice(0, 7))).size || 1;
   const lijst = [...w.indelen.map(({ partij: p, n, c }) => { const tw = twijfelOver(p), naar = tw === 'sparen' ? SPAREN : tw === 'creditcard' ? CREDITCARD : vs.get(p.id)?.post || mist.get(p.id) || null; return { id: p.id, naam: p.naam, n, c, naar, nu: null, tw: naar === SPAREN || naar === CREDITCARD, klein: !naar && c < 0 && -c / maanden <= 1000 }; }),
     ...andersIngedeeld(w).map(a => ({ ...a, nu: a.van, klein: false }))];
+  const al = new Set(lijst.map(a => a.id)), raar = new Map(ing.partijen.filter(p => !al.has(p.id) && vreemd(p)).map(p => [p.id, { id: p.id, naam: p.naam, n: 0, c: 0, naar: null, nu: p.doel, vreemd: true }]));
+  if (raar.size) for (const x of ing.tx) if (!x.o && raar.has(x.p)) { const a = raar.get(x.p); a.n++; a.c += x.c; }
+  for (const a of raar.values()) if (a.n) lijst.push({ ...a, klein: a.c < 0 && -a.c / maanden <= 1000 });
   return Object.assign(lijst.sort((a, b) => a.klein - b.klein || Math.abs(b.c) - Math.abs(a.c)), { maanden });
 }
 function onthoud(doe, id) { const voor = ing, d = JSON.stringify(data); doe(); if (ing !== voor) gedaan.push({ voor, d, na: ing, dna: JSON.stringify(data), id }); }
@@ -975,10 +981,11 @@ function vorige() {
   else if (bewaarIng(g.voor) && g.d !== g.dna) { data = JSON.parse(g.d); bewaar(); }
   nakijkVenster(g.id);
 }
-const neemOver = l => { const nieuw = new Map(), naar = []; for (const { id, naar: n } of l) n.startsWith(MAAK) ? nieuw.set(n.slice(MAAK.length), [...(nieuw.get(n.slice(MAAK.length)) || []), id]) : naar.push([id, n]); nieuw.size ? maakPosten([...nieuw], naar) : koppelVeel(naar); };
-function nakijkVenster(id) {
+const neemOver = l => { const nieuw = new Map(), naar = []; for (const { id, naar: n } of l) n.startsWith(MAAK) ? nieuw.set(n.slice(MAAK.length), [...(nieuw.get(n.slice(MAAK.length)) || []), id]) : naar.push([id, n]); const ok = new Set(l.filter(a => bijBoodschap(a.naar) && !isBoodschap(a)).map(a => a.id)); nieuw.size ? maakPosten([...nieuw], naar, ok) : koppelVeel(naar, ok); };
+const overigPost = () => alleGroepen().filter(g => g.type === 'flexibel' || g.type === 'vast').flatMap(g => g.groep.posten).find(p => /^(overige?|diversen)\b/.test(plat(p.naam)))?.id || MAAK + 'flexibel|Overig||Dagelijks';
+function nakijkVenster(id, max = 40) {
   const w = werkelijk(), alles = nakijkLijst(w), lijst = alles.filter(a => !overgeslagen.has(a.id)), terug = gedaan.length ? knop('Vorige', vorige) : null, pm = l => `samen ${perMaandTekst(Math.round(l.reduce((s, a) => s + a.c, 0) / alles.maanden))}`;
-  const raad = lijst.filter(a => a.naar && !a.tw);
+  const raad = lijst.filter(a => a.naar && !a.tw), raar = lijst.filter(a => a.vreemd), overig = overigPost();
   if (!lijst.length) return toonVenster('Klaar', [el('p', {}, alles.length ? `Je hebt ${keer(alles.length, 'naam', 'namen')} overgeslagen. Dat kan altijd later nog.` : 'Alles is ingedeeld.'), el('div', { className: 'rijknop' }, terug, alles.length ? knop('Overgeslagen namen bekijken', () => { overgeslagen.clear(); gedaan = []; nakijkVenster(); }) : null, knop('Naar het overzicht', sluit, 'hoofd'))]);
   if (raad.length > 3 && !eenVoorEen && !lijst.some(a => a.id === id && !a.naar)) {
     const per = new Map(); for (const a of raad) { if (!per.has(a.naar)) per.set(a.naar, []); per.get(a.naar).push(a); }
@@ -987,8 +994,13 @@ function nakijkVenster(id) {
       ...[...per].map(([naar, l]) => el('details', { className: 'blok', 'data-voorstel': naarNaam(naar) }, el('summary', {}, el('b', {}, naarNaam(naar)), el('span', { className: 'zacht' }, `${keer(l.length, 'naam', 'namen')}, ${pm(l)}${naar.startsWith(MAAK) ? ', nieuwe post' : ''}`)),
         ...l.map(a => naamRij(a, () => keuzeVenster(a, n => { onthoud(() => verplaats([a.id], n)); nakijkVenster(); }, () => nakijkVenster()), a.nu ? `, nu bij ${naamVan(a.nu)}` : ''))))]);
   }
+  if (raar.length > 3 && !losseBood && !lijst.some(a => a.id === id && !a.vreemd)) {
+    const allemaal = naar => { onthoud(() => neemOver(raar.map(a => ({ id: a.id, naam: a.naam, naar: naar || a.nu })))); nakijkVenster(); };
+    return toonVenster(`${naamVan(raar[0].nu)} opruimen`, [el('p', {}, `${getal(raar.length)} namen lijken geen supermarkt of verszaak, ${pm(raar)}.`), el('p', { className: 'zacht' }, 'Tik op een naam om de goede post te kiezen. De grootste staan bovenaan. De rest zet je daarna in één keer weg.'),
+      el('div', { className: 'stapel midden' }, knop(`Zet deze ${getal(raar.length)} bij ${naarNaam(overig)}`, () => allemaal(overig), 'hoofd'), knop('Eén voor één nakijken', () => { losseBood = true; nakijkVenster(); }), knop('Dit zijn wel boodschappen', () => allemaal()), terug),
+      el('div', { className: 'blok', 'data-raar': '' }, ...raar.sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, max).map(a => naamRij(a, () => keuzeVenster(a, n => { onthoud(() => verplaats([a.id], n)); nakijkVenster(undefined, max); }, () => nakijkVenster(undefined, max)))), raar.length > max ? knop('Toon meer', () => { const y = venster.scrollTop; nakijkVenster(undefined, max + 60); venster.scrollTop = y; }) : null)].filter(Boolean));
+  }
   const a = lijst.find(a => a.id === id) || lijst[0], klein = lijst.filter(a => a.klein);
-  const overig = alleGroepen().filter(g => g.type === 'flexibel' || g.type === 'vast').flatMap(g => g.groep.posten).find(p => /^(overige?|diversen)\b/.test(plat(p.naam)))?.id || MAAK + 'flexibel|Overig||Dagelijks';
   keuzeVenster(a, n => { onthoud(() => verplaats([a.id], n), a.id); nakijkVenster(); }, null, [
     el('div', { className: 'rijknop' }, terug, knop('Overslaan', () => { overgeslagen.add(a.id); gedaan.push({ over: 1, id: a.id }); nakijkVenster(); })),
     klein.length > 2 ? el('div', { className: 'blok', 'data-klein': '' }, el('b', {}, `${getal(klein.length)} kleine namen in één keer`), el('p', { className: 'zacht' }, `Elk hoogstens € 10 per maand, ${pm(klein)}.`), el('div', { className: 'duo' }, knop(`Zet ze allemaal bij ${naarNaam(overig)}`, () => { onthoud(() => neemOver(klein.map(k => ({ id: k.id, naar: overig })))); nakijkVenster(); }))) : null], `Nog ${keer(lijst.length, 'naam', 'namen')}`);
@@ -1000,8 +1012,8 @@ function keuzeVenster(a, kies, terug, onder = [], kop = 'Post kiezen', meer = fa
   const groepen = alleGroepen(), van = t => groepen.filter(g => t(g.type)).flatMap(g => g.groep.posten).sort((x, y) => (gebruik.get(y.id) || 0) - (gebruik.get(x.id) || 0) || x.naam.localeCompare(y.naam, 'nl')).map(p => p.id);
   const uit = van(t => t !== 'inkomen'), ink = van(t => t === 'inkomen'), namen = groepen.flatMap(g => g.groep.posten.map(p => plat(p.naam)));
   const soorten = (af ? [...SOORTEN, HYPOTHEEK] : [[0, /salaris|\bloon\b/, 0, 0, 'inkomen|Salaris|inkom|Inkomsten'], ...BIJ]).filter(x => !namen.some(n => x[1].test(n))).map(x => MAAK + x[4]);
-  const kort = [...new Set([a.naar, a.nu, ...(af ? uit : ink), ...soorten].filter(Boolean))].slice(0, 4);
-  const knoppen = l => el('div', { className: 'keuzes' }, ...l.map(n => knop('', () => kies(n), n === a.naar ? 'hoofd' : '', { 'data-kies': naarNaam(n) }))), vul = d => { for (const b of d.querySelectorAll('[data-kies]')) { const n = b.dataset.kies; b.textContent = n; if (a.nu && n === naarNaam(a.nu)) b.append(el('small', {}, 'staat nu hier')); } return d; };
+  const kort = [...new Set([a.naar, a.nu, ...(af ? [] : [SPAREN]), ...(af ? uit : ink), ...soorten].filter(Boolean))].slice(0, 4);
+  const knoppen = l => el('div', { className: 'keuzes' }, ...l.map(n => knop('', () => kies(n), n === a.naar ? 'hoofd' : '', { 'data-kies': naarNaam(n) }))), vul = d => { for (const b of d.querySelectorAll('[data-kies]')) { const n = b.dataset.kies; b.textContent = !af && n === naamVan(SPAREN) ? 'Opgenomen spaargeld' : n; if (a.nu && n === naarNaam(a.nu)) b.append(el('small', {}, 'staat nu hier')); } return d; };
   const eigen = veld('nieuwepost', 'Nieuwe post met een eigen naam', el('input', { maxLength: MAX_NAAM, autocomplete: 'off', placeholder: 'Bijvoorbeeld Huisdier' }));
   const maak = () => { const n = eigen.invoer.value.replace(/\|/g, ' ').trim(); if (!eigen.zet(naamFout(n))) return eigen.invoer.focus(); const er = groepen.filter(g => (g.type === 'inkomen') === !af).flatMap(g => g.groep.posten).find(p => plat(p.naam) === plat(n)); kies(er ? er.id : MAAK + (af ? `flexibel|${n}||Dagelijks` : `inkomen|${n}|inkom|Inkomsten`)); };
   eigen.invoer.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); maak(); } });
@@ -1147,11 +1159,12 @@ function spaarJaar(j) {
 const spaarRegels = s => [regel2('Gespaard', euro(s.gespaard)), regel2('Van spaargeld opgenomen', euro(s.opgenomen)), regel2('Netto gespaard', euro(s.netto), s.netto < 0 ? 'rood' : '')];
 function sparenVenster() {
   const w = werkelijk(), terug = () => sparenVenster(), ids = new Set(ing.tx.filter(x => w.doelVan(x) === SPAREN).map(x => x.p));
-  toonVenster('Sparen', [...jarenIn(w).map(j => {
+  const doelen = data.doelen.posten.length > 0;
+  toonVenster('Sparen', [el('p', { className: 'zacht' }, 'Opgenomen spaargeld telt niet als inkomen. Je hoeft niet aan te geven waarvoor je het gebruikte.'), ...jarenIn(w).map(j => {
     const per = new Map(); for (const o of w.opnames) if (jaarVan(o.x.d) === j) per.set(o.s, (per.get(o.s) || 0) + o.x.c);
     return el('div', { className: 'blok', 'data-jaar': j }, el('h3', {}, String(j)), dekking(j) ? el('p', { className: 'zacht' }, dekking(j)) : null, ...spaarRegels(spaarJaar(j)),
-      per.size ? el('p', { className: 'zacht' }, 'Waarvoor opgenomen') : null, ...[...per].map(([s, c]) => regel2(s === null ? 'Nog geen doel gekozen' : s === GEEN ? 'Zonder doel' : naamVan(s), euro(c))));
-  }), el('div', { className: 'stapel' }, w.opnames.length ? knop('Opnames koppelen aan een doel', () => opnameVenster()) : null, knop('Bekijk per maand', () => doelVenster(SPAREN)), ing.partijen.some(p => p.doel === EIGEN) ? knop('Eigen rekeningen', () => doelVenster(EIGEN)) : null),
+      per.size && doelen ? el('p', { className: 'zacht' }, 'Waarvoor opgenomen') : null, ...(doelen ? [...per] : []).map(([s, c]) => regel2(s === null ? 'Nog geen doel gekozen' : s === GEEN ? 'Zonder doel' : naamVan(s), euro(c))));
+  }), el('div', { className: 'stapel' }, w.opnames.length && doelen ? knop('Opnames koppelen aan een doel', () => opnameVenster()) : null, knop('Bekijk per maand', () => doelVenster(SPAREN)), ing.partijen.some(p => p.doel === EIGEN) ? knop('Eigen rekeningen', () => doelVenster(EIGEN)) : null),
   data.doelen.posten.length ? el('div', { className: 'blok', 'data-doelen': '' }, el('h3', {}, 'Spaardoelen'), el('p', { className: 'zacht' }, 'Uitgaven die je van spaargeld betaalt.'), ...data.doelen.posten.map(p => { const y = jarenIn(w).find(v => w.jaren.has(p.id + '|' + v)) || laatsteJaar(), s = w.jaar(p.id, y); return el('button', { type: 'button', className: 'naamrij', onclick: () => spaardoelVenster(p.id, y) }, el('span', {}, el('b', {}, `${p.naam}, ${y}`), el('small', { className: s.tekort ? 'rood' : 'zacht' }, `Uitgegeven ${euro(s.uit)}, van spaargeld ${euro(s.spaargeld)}`)), pijl()); }), el('div', { className: 'duo' }, knop('+ Spaardoel', () => postVenster(DOELEN, null, sparenVenster)))) : null,
   partijBlok(ids, terug)].filter(Boolean));
 }
@@ -1218,7 +1231,7 @@ function tekenWerkelijk() {
     l.length ? null : el('p', { className: 'leeg zacht' }, 'Nog niets ingedeeld.'));
   $('werkelijk').replaceChildren(
     el('p', { className: 'zacht uitlegw' }, periodeTekst(w), ...(eind ? [' Bijgewerkt t/m ', el('span', { className: 'bedrag' }, toonDatum(eind)), '.'] : [])),
-    ...(na.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `${keer(na.length, 'naam', 'namen')} nakijken`), el('p', { className: 'zacht' }, w.indelen.length ? `${open_nog(w)} telt nog niet mee.` : 'Deze staan misschien bij de verkeerde post.')), knop('Nakijken', () => { overgeslagen.clear(); gedaan = []; eenVoorEen = false; nakijkVenster(); }, 'hoofd'))] : []),
+    ...(na.length ? [el('div', { className: 'blok indelen' }, el('div', {}, el('b', {}, `${keer(na.length, 'naam', 'namen')} nakijken`), el('p', { className: 'zacht' }, w.indelen.length ? `${open_nog(w)} telt nog niet mee.` : na.some(a => a.vreemd) ? 'Er staan namen bij Boodschappen die geen supermarkt lijken.' : 'Deze staan misschien bij de verkeerde post.')), knop('Nakijken', () => { overgeslagen.clear(); gedaan = []; eenVoorEen = losseBood = false; nakijkVenster(); }, 'hoofd'))] : []),
     ...(w.vol.length && uit.length + ink.length ? [el('section', { className: 'blok', 'data-overzicht': '' }, el('h2', {}, 'Overzicht'), el('p', { className: 'zacht' }, 'Gemiddeld per maand'), ...overzichtRegels(overzicht(w, w.gem)),
       w.indelen.length ? el('p', { className: 'zacht' }, `Nog niet compleet: ${keer(w.indelen.length, 'naam telt', 'namen tellen')} nog niet mee.`) : null, el('div', { className: 'duo' }, knop('Bekijk per maand', overzichtVenster)))] : []),
     el('div', { className: 'kaarten' }, kaart('Uitgaven', uit), kaart('Inkomen', ink)),
