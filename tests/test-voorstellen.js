@@ -114,10 +114,22 @@ let ok = 0, mis = 0;
   });
   await test('verkeerd ingedeelde namen worden gevonden en verplaatst; uitgevinkt blijft staan en komt niet terug', async () => {
     const p = await vergaar(), voor = await waarIs(p); assert.match(await kaart(p, '#werkelijk'), /Mogelijk verkeerd ingedeeld: 5 namen/); await p.click('#werkelijk >> text="Bekijken"');
-    await p.locator('[data-anders="Uit eten"]').evaluate(d => { d.open = true; }); await p.locator('[data-anders="Uit eten"] label', { hasText: 'Pizzeria' }).locator('input').uncheck(); await p.click('text=Alles verplaatsen');
+    await p.locator('[data-anders="Uit eten"]').evaluate(d => { d.open = true; }); await p.getByLabel('Post voor Pizzeria Nergens').selectOption({ label: 'Zo laten: Boodschappen' }); await p.click('text=Alles bewaren');
     assert.match(await kaart(p, 'dialog'), /4 posten gemaakt en 4 namen ingedeeld.*Alles staat goed/); await p.reload();
     assert.deepStrictEqual(await waarIs(p), { ...voor, 'Restaurant Verzin': 'Uit eten', 'Verzin Fashion': 'Kleding', 'Camping Verzin': 'Vakantie', 'Fantasiebank hypotheken': 'Hypotheek' }); assert.strictEqual(await p.evaluate(() => andersIngedeeld(werkelijk()).length), 0);
     const b = await p.evaluate(() => naarJson(data, ing)); assert.strictEqual(await p.evaluate(j => { const d = controleer(j); return naarJson(d, controleerIng(JSON.parse(j), d)); }, b), b);
+  });
+  await test('energie van de ANWB is Energie; per naam is een andere of nieuwe post te kiezen', async () => {
+    const AB = { versie: 1, secties: [{ type: 'vast', groepen: [{ naam: 'Lasten', posten: [post('Energie', 100), post('Onderhoud auto', 20)] }] }, { type: 'flexibel', groepen: [{ naam: 'Flexibel', posten: [post('Boodschappen', 300)] }] }] };
+    const p = await vol(); await zetNamen(p, AB, ['ANWB Energie B.V.', 'ANWB B.V.', 'ANWB B.V. - Parkeren', 'Restaurant Verzin']); assert.strictEqual((await raad(p))['ANWB Energie B.V.'], 'Energie');
+    const zet = naam => p.evaluate(naam => { const b = structuredClone(ing), v = n => alleGroepen().flatMap(g => g.groep.posten).find(q => q.naam === n).id; for (const q of b.partijen) q.doel = v(q.naam.includes('Energie') ? naam : 'Boodschappen'); bewaarIng(b); }, naam);
+    const fout = () => p.evaluate(() => andersIngedeeld(werkelijk()).map(a => a.naam + '>' + naarNaam(a.naar)).sort());
+    await zet('Onderhoud auto'); assert.ok((await fout()).includes('ANWB Energie B.V.>Energie'));
+    await zet('Energie'); assert.deepStrictEqual(await fout(), ['ANWB B.V. - Parkeren>Parkeren', 'ANWB B.V.>Onderhoud auto', 'Restaurant Verzin>Uit eten']);
+    await p.evaluate(() => { andersVenster(); document.querySelectorAll('[data-anders]').forEach(d => { d.open = true; }); }); const kies = (n, label) => p.getByLabel('Post voor ' + n, { exact: true }).selectOption({ label });
+    await kies('ANWB B.V.', 'Lasten: Energie'); await kies('Restaurant Verzin', 'Nieuw: Vakantie'); await p.click('text=Alles bewaren');
+    assert.deepStrictEqual(await waarIs(p), { 'ANWB Energie B.V.': 'Energie', 'ANWB B.V.': 'Energie', 'ANWB B.V. - Parkeren': 'Parkeren', 'Restaurant Verzin': 'Vakantie' });
+    assert.deepStrictEqual(await fout(), []); // een eigen keuze komt niet terug
   });
   await test('zelf meer namen tegelijk verplaatsen vanuit een post, ook naar een nieuwe post, en ongedaan maken', async () => {
     const p = await vergaar(), voor = await waarIs(p); await p.evaluate(() => { const q = data.flexibel[0].posten[0]; doelVenster(q.id, q.naam); });
@@ -128,7 +140,7 @@ let ok = 0, mis = 0;
     await Promise.all([320, 390, 1180].map(async (width, n) => {
       const p = await vol({ viewport: { width, height: 844 }, colorScheme: n % 2 ? 'light' : 'dark' }); const foto = f => process.env.FOTO && p.screenshot({ path: `${process.env.FOTO}/v-${width}-${f}.png` });
       const kijk = async () => assert.deepStrictEqual(await p.evaluate(() => { const d = document.querySelector('dialog'); return [document.documentElement.scrollWidth - innerWidth, d.open ? d.scrollWidth - d.clientWidth : 0, [...document.querySelectorAll('button,select,summary,.vink')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 43.9).map(b => b.textContent)]; }), [0, 0, []]);
-      await kijk(); await foto('werkelijk'); await p.click('#werkelijk >> text="Indelen"'); await p.click('[data-voorstel="Boodschappen"] summary'); await kijk(); await foto('indelen'); await p.locator('[data-klein]').scrollIntoViewIfNeeded(); await foto('klein'); await p.click('text=Alles overnemen'); await p.evaluate(() => { sluit(); open.add(data.inkomen[0].id); open.add(data.vast[0].id); open.add(data.flexibel[0].id); teken(); }); await kijk(); await foto('na'); await zetNamen(p, MB, MN); await p.click('#werkelijk >> text="Indelen"'); await p.click('[data-mist="Kleding"] summary'); await kijk(); await foto('mist'); await p.evaluate(() => { sluit(); const b = structuredClone(ing); for (const q of b.partijen) q.doel = data.flexibel[0].posten[0].id; bewaarIng(b); }); await kijk(); await foto('anders0'); await p.evaluate(() => andersVenster()); await kijk(); await foto('anders'); await p.evaluate(() => { const q = data.flexibel[0].posten[0]; doelVenster(q.id, q.naam); document.querySelector('[data-namen]').scrollIntoView(); }); await kijk(); await foto('namen');
+      await kijk(); await foto('werkelijk'); await p.click('#werkelijk >> text="Indelen"'); await p.click('[data-voorstel="Boodschappen"] summary'); await kijk(); await foto('indelen'); await p.locator('[data-klein]').scrollIntoViewIfNeeded(); await foto('klein'); await p.click('text=Alles overnemen'); await p.evaluate(() => { sluit(); open.add(data.inkomen[0].id); open.add(data.vast[0].id); open.add(data.flexibel[0].id); teken(); }); await kijk(); await foto('na'); await zetNamen(p, MB, MN); await p.click('#werkelijk >> text="Indelen"'); await p.click('[data-mist="Kleding"] summary'); await kijk(); await foto('mist'); await p.evaluate(() => { sluit(); const b = structuredClone(ing); for (const q of b.partijen) q.doel = data.flexibel[0].posten[0].id; bewaarIng(b); }); await kijk(); await foto('anders0'); await p.evaluate(() => { andersVenster(); document.querySelector('[data-anders]').open = true; }); await kijk(); await foto('anders'); await p.evaluate(() => { const q = data.flexibel[0].posten[0]; doelVenster(q.id, q.naam); document.querySelector('[data-namen]').scrollIntoView(); }); await kijk(); await foto('namen');
     }));
   });
   await test('geen scriptfouten', async () => assert.deepStrictEqual(fouten, []));
