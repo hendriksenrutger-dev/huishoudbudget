@@ -1,3 +1,4 @@
-# Voorkomt dat een back-up met echte gegevens in deze openbare repo belandt
+# Voorkomt dat een back-up of bankbestand met echte gegevens in deze openbare repo belandt
 *back-up*.json
+*.csv
 node_modules/
